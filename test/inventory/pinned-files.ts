@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { isObject } from "./model.ts";
 
 /** One upstream file, read from disk after its SHA-256 digest matched provenance. */
 export interface PinnedFile {
@@ -97,8 +98,4 @@ function parseProvenance(directory: string): {
     };
   });
   return { repository: json.repository, commit: json.commit, files };
-}
-
-export function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
