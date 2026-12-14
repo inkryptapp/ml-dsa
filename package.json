@@ -1,12 +1,25 @@
 {
   "name": "ml-dsa",
+  "version": "0.0.0",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/inkryptapp/ml-dsa.git"
   },
+  "files": [
+    "dist/index.js",
+    "dist/index.d.ts"
+  ],
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
+    "build": "node scripts/package/build.ts",
+    "prepack": "npm run build",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -26,6 +39,7 @@
     "lint-staged": "17.7.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
+    "rolldown": "1.4.0",
     "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

@@ -1,0 +1,47 @@
+import { afterEach, describe, expect, test } from "vitest";
+
+import { freshPackage } from "./load.ts";
+
+const LENGTHS = {
+  mlDsa44: { seedBytes: 32, randomnessBytes: 32, publicKeyBytes: 1312, signatureBytes: 2420 },
+  mlDsa65: { seedBytes: 32, randomnessBytes: 32, publicKeyBytes: 1952, signatureBytes: 3309 },
+  mlDsa87: { seedBytes: 32, randomnessBytes: 32, publicKeyBytes: 2592, signatureBytes: 4627 },
+} as const;
+
+const original = { ...WebAssembly };
+afterEach(() => Object.assign(WebAssembly, original));
+
+/** Makes every way to compile or instantiate WebAssembly throw. */
+function blockWebAssembly(): void {
+  const blocked = () => {
+    throw new Error("WebAssembly is blocked");
+  };
+  Object.assign(WebAssembly, {
+    Module: blocked,
+    Instance: blocked,
+    compile: blocked,
+    compileStreaming: blocked,
+    instantiate: blocked,
+    instantiateStreaming: blocked,
+  });
+}
+
+describe("installed package", () => {
+  test("exports only mlDsa44, mlDsa65 and mlDsa87", async () => {
+    const exports = await freshPackage();
+
+    expect(Object.keys(exports).sort()).toEqual(["mlDsa44", "mlDsa65", "mlDsa87"]);
+  });
+
+  test("exposes the byte lengths and keygen only, without compiling WebAssembly", async () => {
+    blockWebAssembly();
+    const exports = await freshPackage();
+
+    for (const name of ["mlDsa44", "mlDsa65", "mlDsa87"] as const) {
+      const lengths = LENGTHS[name];
+      const set = exports[name];
+      expect(Object.keys(set).sort(), name).toEqual([...Object.keys(lengths), "keygen"].sort());
+      expect(set, name).toMatchObject(lengths);
+    }
+  });
+});
