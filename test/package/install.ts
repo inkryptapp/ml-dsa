@@ -20,10 +20,12 @@ const root = join(import.meta.dirname, "..", "..");
 // `npm test` names its CLI script in npm_execpath. Node.js runs it without a shell, which would
 // split paths with spaces on Windows.
 const npmCli = process.env["npm_execpath"];
+// npm 10 runs `prepare` even with --ignore-scripts; keep it from rewriting the shared Git hooks.
+const env = { ...process.env, SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1" };
 const npm = (args: readonly string[], cwd: string): string =>
   npmCli === undefined
-    ? execFileSync("npm", args, { cwd, encoding: "utf8" })
-    : execFileSync(process.execPath, [npmCli, ...args], { cwd, encoding: "utf8" });
+    ? execFileSync("npm", args, { cwd, env, encoding: "utf8" })
+    : execFileSync(process.execPath, [npmCli, ...args], { cwd, env, encoding: "utf8" });
 
 /** Reads the tarball file names from what `npm pack --json` prints. */
 function tarballNames(output: string): string[] {
