@@ -43,9 +43,20 @@ function tarballNames(output: string): string[] {
 export default function setup(project: TestProject) {
   const work = mkdtempSync(join(tmpdir(), "ml-dsa-package-"));
   npm(["run", "--silent", "build"], root);
-  // Scripts stay off: `prepare` installs Git hooks and would print into the JSON on stdout.
+  // npm 10 still runs `prepare` with --ignore-scripts, and `npm pack` runs scripts in the
+  // foreground by default, so their output would land in the JSON on stdout.
   const tarballs = tarballNames(
-    npm(["pack", "--json", "--ignore-scripts", "--pack-destination", work], root),
+    npm(
+      [
+        "pack",
+        "--json",
+        "--ignore-scripts",
+        "--foreground-scripts=false",
+        "--pack-destination",
+        work,
+      ],
+      root,
+    ),
   ).map((filename) => join(work, filename));
 
   const consumerDir = join(work, "consumer");
