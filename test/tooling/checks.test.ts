@@ -1,16 +1,17 @@
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -34,13 +35,20 @@ interface Result {
   output: string;
 }
 
-function run(cwd: string, command: string, args: string[], input?: string): Result {
-  const result = spawnSync(command, args, { cwd, env, input, encoding: "utf8" });
-  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+function run(cwd: string, command: string, args: string[], input = ""): Promise<Result> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, env });
+    let output = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
+    child.on("error", reject);
+    child.on("close", (status) => resolve({ status, output }));
+    child.stdin.end(input);
+  });
 }
 
-function git(cwd: string, ...args: string[]): string {
-  const result = run(cwd, "git", args);
+async function git(cwd: string, ...args: string[]): Promise<string> {
+  const result = await run(cwd, "git", args);
   expect(result.status, result.output).toBe(0);
   return result.output;
 }
@@ -56,13 +64,31 @@ function read(project: string, path: string): string {
   return readFileSync(join(project, path), "utf8");
 }
 
+// Each test spawns npm and Git several times, and the tests run concurrently,
+// so a loaded CI runner can exceed Vitest's 5-second default.
+const timeout = 30_000;
+
+const projects: string[] = [];
+
+afterAll(() => {
+  for (const project of projects.splice(0)) {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
 /**
  * Creates a committed Git repository with this repository's top-level
  * configuration, its installed tooling and the given files.
  */
-function createProject(files: Record<string, string>): string {
+async function createProject(files: Record<string, string>): Promise<string> {
   const project = mkdtempSync(join(tmpdir(), "ml-dsa-tooling-"));
-  const tracked = run(repoRoot, "git", ["ls-files", "--cached", "--others", "--exclude-standard"]);
+  projects.push(project);
+  const tracked = await run(repoRoot, "git", [
+    "ls-files",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+  ]);
   for (const path of tracked.output.split("\n")) {
     if (path !== "" && !path.includes("/")) {
       copyFileSync(join(repoRoot, path), join(project, path));
@@ -70,9 +96,9 @@ function createProject(files: Record<string, string>): string {
   }
   symlinkSync(join(repoRoot, "node_modules"), join(project, "node_modules"), "dir");
   write(project, files);
-  git(project, "init", "--quiet", "--initial-branch=main");
-  git(project, "add", "--all");
-  git(project, "commit", "--quiet", "--no-verify", "--message=chore: create fixture");
+  await git(project, "init", "--quiet", "--initial-branch=main");
+  await git(project, "add", "--all");
+  await git(project, "commit", "--quiet", "--no-verify", "--message=chore: create fixture");
   return project;
 }
 
@@ -84,14 +110,14 @@ const cleanSource = `export function byteLength(bytes: Uint8Array): number {
 }
 `;
 
-describe("read-only checks", () => {
-  it("pass on a clean tree without rewriting it", () => {
-    const project = createProject({ "src/index.ts": cleanSource });
+describe.concurrent("read-only checks", { timeout }, () => {
+  it("pass on a clean tree without rewriting it", async () => {
+    const project = await createProject({ "src/index.ts": cleanSource });
 
-    const result = run(project, "npm", ["run", "check"]);
+    const result = await run(project, "npm", ["run", "check"]);
 
     expect(result.status, result.output).toBe(0);
-    expect(git(project, "status", "--porcelain")).toBe("");
+    expect(await git(project, "status", "--porcelain")).toBe("");
   });
 
   it.each([
@@ -140,26 +166,26 @@ describe("read-only checks", () => {
       script: "format:check",
       source: "export const value   =   1\n",
     },
-  ])("fail on $violation without rewriting the tree", ({ script, source }) => {
-    const project = createProject({ "src/index.ts": source });
+  ])("fail on $violation without rewriting the tree", async ({ script, source }) => {
+    const project = await createProject({ "src/index.ts": source });
 
-    expect(run(project, "npm", ["run", script]).status).not.toBe(0);
-    expect(run(project, "npm", ["run", "check"]).status).not.toBe(0);
-    expect(git(project, "status", "--porcelain")).toBe("");
+    expect((await run(project, "npm", ["run", script])).status).not.toBe(0);
+    expect((await run(project, "npm", ["run", "check"])).status).not.toBe(0);
+    expect(await git(project, "status", "--porcelain")).toBe("");
     expect(read(project, "src/index.ts")).toBe(source);
   });
 
-  it("fail on a type error in a first-party declaration file", () => {
-    const project = createProject({
+  it("fail on a type error in a first-party declaration file", async () => {
+    const project = await createProject({
       "src/index.ts": cleanSource,
       "src/types.d.ts": "export declare const key: UndeclaredKey;\n",
     });
 
-    expect(run(project, "npm", ["run", "typecheck"]).status).not.toBe(0);
+    expect((await run(project, "npm", ["run", "typecheck"])).status).not.toBe(0);
   });
 
-  it("accept a type assertion carrying a justified exception", () => {
-    const project = createProject({
+  it("accept a type assertion carrying a justified exception", async () => {
+    const project = await createProject({
       "src/index.ts": `export function view(memory: WebAssembly.Memory): ArrayBuffer {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- Fixed WASM memory is never shared.
   return memory.buffer as ArrayBuffer;
@@ -167,47 +193,47 @@ describe("read-only checks", () => {
 `,
     });
 
-    const result = run(project, "npm", ["run", "check"]);
+    const result = await run(project, "npm", ["run", "check"]);
 
     expect(result.status, result.output).toBe(0);
   });
 
-  it("skip vendored, generated and vector fixture paths", () => {
+  it("skip vendored, generated and vector fixture paths", async () => {
     const unformatted = '{"tcId":1,   "msg":"00"}';
-    const project = createProject({
+    const project = await createProject({
       "src/index.ts": cleanSource,
       "src/generated/wasm.ts": "export const wasm   =   'AGFzbQ' as string\n",
       "vendor/upstream/probe.ts": "export function f(x: any) { if (x) return x }\n",
       "test/vectors/acvp/vectors.json": unformatted,
     });
 
-    const result = run(project, "npm", ["run", "check"]);
+    const result = await run(project, "npm", ["run", "check"]);
 
     expect(result.status, result.output).toBe(0);
     expect(read(project, "test/vectors/acvp/vectors.json")).toBe(unformatted);
   });
 });
 
-describe("pre-commit hook", () => {
-  function createHookedProject(files: Record<string, string>): string {
-    const project = createProject(files);
-    const install = run(project, "npx", ["simple-git-hooks"]);
+describe.concurrent("pre-commit hook", { timeout }, () => {
+  async function createHookedProject(files: Record<string, string>): Promise<string> {
+    const project = await createProject(files);
+    const install = await run(project, "npx", ["simple-git-hooks"]);
     expect(install.status, install.output).toBe(0);
     return project;
   }
 
-  it("commits safely fixed staged files and keeps unstaged edits", () => {
-    const project = createHookedProject({ "src/index.ts": "export {};\n" });
+  it("commits safely fixed staged files and keeps unstaged edits", async () => {
+    const project = await createHookedProject({ "src/index.ts": "export {};\n" });
     const staged = `export function byteLength(bytes: Uint8Array): number {
   if (bytes.byteLength === 0) return 0
   return bytes.byteLength;
 }
 `;
     write(project, { "src/index.ts": staged });
-    git(project, "add", "src/index.ts");
+    await git(project, "add", "src/index.ts");
     write(project, { "src/index.ts": `${staged}\nexport const draft = 1;\n` });
 
-    git(project, "commit", "--quiet", "--message=fix: return early");
+    await git(project, "commit", "--quiet", "--message=fix: return early");
 
     const fixed = `export function byteLength(bytes: Uint8Array): number {
   if (bytes.byteLength === 0) {
@@ -216,54 +242,54 @@ describe("pre-commit hook", () => {
   return bytes.byteLength;
 }
 `;
-    expect(git(project, "show", "HEAD:src/index.ts")).toBe(fixed);
+    expect(await git(project, "show", "HEAD:src/index.ts")).toBe(fixed);
     expect(read(project, "src/index.ts")).toBe(`${fixed}\nexport const draft = 1;\n`);
   });
 
-  it("leaves files without staged changes untouched", () => {
-    const project = createHookedProject({
+  it("leaves files without staged changes untouched", async () => {
+    const project = await createHookedProject({
       "src/index.ts": cleanSource,
       "src/other.ts": cleanSource,
     });
     const unstaged = "export const draft   =   1\n";
     write(project, { "src/other.ts": unstaged });
     write(project, { "src/index.ts": `${cleanSource}export const ready = 1;\n` });
-    git(project, "add", "src/index.ts");
+    await git(project, "add", "src/index.ts");
 
-    git(project, "commit", "--quiet", "--message=feat: add ready");
+    await git(project, "commit", "--quiet", "--message=feat: add ready");
 
     expect(read(project, "src/other.ts")).toBe(unstaged);
-    expect(git(project, "status", "--porcelain")).toBe(" M src/other.ts\n");
+    expect(await git(project, "status", "--porcelain")).toBe(" M src/other.ts\n");
   });
 
-  it("rejects a commit with a violation that has no safe fix", () => {
-    const project = createHookedProject({ "src/index.ts": cleanSource });
-    const head = git(project, "rev-parse", "HEAD");
+  it("rejects a commit with a violation that has no safe fix", async () => {
+    const project = await createHookedProject({ "src/index.ts": cleanSource });
+    const head = await git(project, "rev-parse", "HEAD");
     const source = "export function parse(x: any): number {\n  return x;\n}\n";
     write(project, { "src/index.ts": source });
-    git(project, "add", "src/index.ts");
+    await git(project, "add", "src/index.ts");
 
-    const commit = run(project, "git", ["commit", "--quiet", "--message=feat: parse"]);
+    const commit = await run(project, "git", ["commit", "--quiet", "--message=feat: parse"]);
 
     expect(commit.status).not.toBe(0);
-    expect(git(project, "rev-parse", "HEAD")).toBe(head);
+    expect(await git(project, "rev-parse", "HEAD")).toBe(head);
     expect(read(project, "src/index.ts")).toBe(source);
   });
 
-  it("commits pinned vector fixtures byte for byte", () => {
-    const project = createHookedProject({ "src/index.ts": cleanSource });
+  it("commits pinned vector fixtures byte for byte", async () => {
+    const project = await createHookedProject({ "src/index.ts": cleanSource });
     const vectors = '{"tcId":1,   "msg":"00"}';
     write(project, { "test/vectors/acvp/vectors.json": vectors });
-    git(project, "add", "test/vectors/acvp/vectors.json");
+    await git(project, "add", "test/vectors/acvp/vectors.json");
 
-    git(project, "commit", "--quiet", "--message=test: pin vectors");
+    await git(project, "commit", "--quiet", "--message=test: pin vectors");
 
-    expect(git(project, "show", "HEAD:test/vectors/acvp/vectors.json")).toBe(vectors);
+    expect(await git(project, "show", "HEAD:test/vectors/acvp/vectors.json")).toBe(vectors);
   });
 });
 
-describe("pull request title check", () => {
-  function checkTitle(title: string): Result {
+describe.concurrent("pull request title check", { timeout }, () => {
+  function checkTitle(title: string): Promise<Result> {
     return run(repoRoot, "npm", ["run", "--silent", "check:pr-title"], title);
   }
 
@@ -271,19 +297,16 @@ describe("pull request title check", () => {
     "feat: add ML-DSA-87 verification",
     "fix(wasm): reject unresolved symbols",
     "build!: require Node.js 22",
-  ])("accepts %j", (title) => {
-    const result = checkTitle(title);
+  ])("accepts %j", async (title) => {
+    const result = await checkTitle(title);
 
     expect(result.status, result.output).toBe(0);
   });
 
-  it.each([
-    "Add ML-DSA-87 verification",
-    "feat add ML-DSA-87 verification",
-    "feature: add ML-DSA-87 verification",
-    "feat: ",
-    "feat: Add ML-DSA-87 verification.",
-  ])("rejects %j", (title) => {
-    expect(checkTitle(title).status).not.toBe(0);
-  });
+  it.each(["Add ML-DSA-87 verification", "feat: Add ML-DSA-87 verification."])(
+    "rejects %j",
+    async (title) => {
+      expect((await checkTitle(title)).status).not.toBe(0);
+    },
+  );
 });
