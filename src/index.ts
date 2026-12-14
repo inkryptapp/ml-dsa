@@ -85,14 +85,14 @@ function parameterSet<PublicKeyBytes extends number, SignatureBytes extends numb
       if (byteLength(seed, "seed") !== 32) {
         throw new RangeError("seed must be 32 bytes long");
       }
-      return inWorkspace(0, ({ bytes, workspace, call, keypair }) => {
-        const publicKey = workspace + PUBLIC_KEY.offset;
-        bytes.set(seed, workspace + SEED.offset);
+      return inWorkspace(0, ({ bytes, workspaceStart, call, keypair }) => {
+        const publicKey = workspaceStart + PUBLIC_KEY.offset;
+        bytes.set(seed, workspaceStart + SEED.offset);
         const result = call(
           keypair[level],
           publicKey,
-          workspace + SECRET_KEY.offset,
-          workspace + SEED.offset,
+          workspaceStart + SECRET_KEY.offset,
+          workspaceStart + SEED.offset,
         );
         if (result !== 0) {
           throw new Error(`${name} key generation failed with error ${String(result)}`);

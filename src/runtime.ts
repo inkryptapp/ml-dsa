@@ -14,7 +14,7 @@ interface Instance {
   readonly stackHigh: number;
   readonly heapBase: number;
   /** Address of the first workspace slot; every slot address is this plus its offset. */
-  readonly workspace: number;
+  readonly workspaceStart: number;
   readonly keypair: Readonly<Record<Level, Export>>;
 }
 
@@ -22,7 +22,7 @@ interface Instance {
 export interface Workspace {
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** Address of the first workspace slot; every slot address is this plus its offset. */
-  readonly workspace: number;
+  readonly workspaceStart: number;
   /** Calls a WebAssembly export; if it throws, the instance is retired after cleanup. */
   readonly call: (fn: Export, ...args: number[]) => unknown;
   readonly keypair: Readonly<Record<Level, Export>>;
@@ -75,10 +75,10 @@ function instantiate(module: WebAssembly.Module): Instance {
   if (!(stackLow < stackHigh && stackHigh <= heapBase)) {
     fail(`stack [${stackLow}, ${stackHigh}) does not end at or below __heap_base ${heapBase}`);
   }
-  const workspace = Math.ceil(heapBase / 16) * 16;
-  let end = workspace;
+  const workspaceStart = Math.ceil(heapBase / 16) * 16;
+  let end = workspaceStart;
   for (const { name, offset, capacity } of WORKSPACE_SLOTS) {
-    const slot = workspace + offset;
+    const slot = workspaceStart + offset;
     if (!Number.isSafeInteger(slot) || !Number.isSafeInteger(capacity) || slot < end) {
       fail(`workspace slot ${name} overlaps the previous range`);
     }
@@ -93,7 +93,7 @@ function instantiate(module: WebAssembly.Module): Instance {
     stackLow,
     stackHigh,
     heapBase,
-    workspace,
+    workspaceStart,
     keypair: { "44": keypair("44"), "65": keypair("65"), "87": keypair("87") },
   };
 }
@@ -125,7 +125,11 @@ function release(
 ): void {
   try {
     current.bytes.fill(0, current.stackLow, current.stackHigh);
-    current.bytes.fill(0, current.heapBase, current.workspace + MESSAGE.offset + messageLength);
+    current.bytes.fill(
+      0,
+      current.heapBase,
+      current.workspaceStart + MESSAGE.offset + messageLength,
+    );
   } catch (error) {
     active = undefined;
     throw new AggregateError([...earlier, error], "ML-DSA workspace cleanup failed");
@@ -146,7 +150,7 @@ export function inWorkspace<T>(messageLength: number, operation: (workspace: Wor
   try {
     return operation({
       bytes: current.bytes,
-      workspace: current.workspace,
+      workspaceStart: current.workspaceStart,
       call: (fn, ...args) => {
         try {
           return fn(...args);
