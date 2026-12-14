@@ -40,22 +40,15 @@ interface Entry {
  */
 export function inventoryAcvpSuite(files: AcvpSuiteFiles): Inventory {
   const prompts = readEntries(files.prompt);
-  // Expected-result groups carry no parameterSet. Take it from the prompt case with the same
-  // tgId and tcId, or from the prompt group when all its cases share one set, so that
-  // diagnostics can name the set.
-  const caseSets = new Map<string, ParameterSet | undefined>();
-  const groupSets = new Map<string, Set<ParameterSet | undefined>>();
+  // Expected-result groups carry no parameterSet. Take it from the prompt group with the same
+  // tgId so that diagnostics can name the set, or leave it unknown if that tgId repeats with
+  // another set.
+  const groupSets = new Map<string, ParameterSet | undefined>();
   for (const { where } of prompts.entries.values()) {
-    caseSets.set(`${where.group} ${where.caseId}`, where.parameterSet);
-    groupSets.set(where.group, (groupSets.get(where.group) ?? new Set()).add(where.parameterSet));
+    const known = groupSets.has(where.group) ? groupSets.get(where.group) : where.parameterSet;
+    groupSets.set(where.group, known === where.parameterSet ? known : undefined);
   }
-  const expected = readEntries(files.expected, (group, caseId) => {
-    if (caseId !== undefined) {
-      return caseSets.get(`${group} ${caseId}`);
-    }
-    const [only, ...others] = groupSets.get(group) ?? [];
-    return others.length === 0 ? only : undefined;
-  });
+  const expected = readEntries(files.expected, groupSets);
   const mode = prompts.mode;
   if (mode === "sigGen" && files.projection === undefined) {
     throw new Error(
@@ -102,11 +95,8 @@ function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** Reads one file's cases. `setFor` supplies the parameter set for groups without one. */
-function readEntries(
-  file: ParsedFile,
-  setFor?: (group: string, caseId?: number) => ParameterSet | undefined,
-) {
+/** Reads one file's cases. `groupSets` supplies the parameter set for groups without one. */
+function readEntries(file: ParsedFile, groupSets?: ReadonlyMap<string, ParameterSet | undefined>) {
   const top = new Fields(file.json, { source: "ACVP", file: file.path }, "file");
   top.expectKeys(["vsId", "algorithm", "mode", "revision", "isSample", "testGroups"]);
   top.oneOf("algorithm", ["ML-DSA"]);
@@ -124,16 +114,15 @@ function readEntries(
   for (const groupJson of top.array("testGroups")) {
     const tgId = new Fields(groupJson, suiteWhere, "test group").integer("tgId");
     const groupWhere = { ...suiteWhere, group: `tgId ${tgId}` };
-    const groupSet =
-      setFor === undefined
+    const parameterSet =
+      groupSets === undefined
         ? new Fields(groupJson, groupWhere, "test group").oneOf("parameterSet", PARAMETER_SETS)
-        : setFor(groupWhere.group);
-    const setWhere = { ...groupWhere, parameterSet: groupSet };
+        : groupSets.get(groupWhere.group);
+    const setWhere = { ...groupWhere, parameterSet };
     const group = new Fields(groupJson, setWhere, "test group");
     for (const testJson of group.array("tests")) {
       const caseId = new Fields(testJson, setWhere, "test").integer("tcId");
-      const parameterSet = setFor === undefined ? groupSet : setFor(groupWhere.group, caseId);
-      const where = { ...groupWhere, parameterSet, caseId };
+      const where = { ...setWhere, caseId };
       const test = new Fields(testJson, where, "test");
       const key = JSON.stringify(["ML-DSA", mode, revision, vsId, tgId, caseId]);
       if (entries.has(key)) {
