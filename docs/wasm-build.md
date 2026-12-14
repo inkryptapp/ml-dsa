@@ -48,7 +48,8 @@ file.
 Both rebuild commands run `scripts/wasm/main.ts`, which:
 
 1. Requires `vendor/mldsa-native` to be checked out at the pinned commit and
-   `.gitmodules`, `vendor/mldsa-native` and `scripts/wasm` to have no staged,
+   `.gitmodules`, `vendor/mldsa-native`, `scripts/wasm` and
+   `src/workspace.ts` (the workspace slot table) to have no staged,
    unstaged or untracked changes.
 2. Pulls the image by digest for `linux/amd64` unless a local `linux/amd64`
    copy of that digest exists, then checks that the local image is
