@@ -5,14 +5,9 @@ import { describe, expect, test } from "vitest";
 import { mldsaWasmBase64 } from "../../src/generated/mldsa-wasm.ts";
 import { loadPinnedInventory } from "../inventory/inventory.ts";
 import { PARAMETER_SETS, type ParameterSet } from "../inventory/model.ts";
-import { type Package, freshPackage } from "./load.ts";
+import { EXPORT_NAMES, type Package, freshPackage } from "./load.ts";
 import { type Observed, failCleanup, intercept, thrownBy, withExports } from "./private.ts";
 
-const SET_NAMES = {
-  "ML-DSA-44": "mlDsa44",
-  "ML-DSA-65": "mlDsa65",
-  "ML-DSA-87": "mlDsa87",
-} as const;
 const KEYPAIR = {
   "ML-DSA-44": "mldsa44_keypair_internal",
   "ML-DSA-65": "mldsa65_keypair_internal",
@@ -36,7 +31,7 @@ function knownAnswer(set: ParameterSet): { seed: Uint8Array; publicKey: Uint8Arr
 }
 
 function keygenOf(exports: Package, set: ParameterSet): (seed: Uint8Array) => Uint8Array {
-  return exports[SET_NAMES[set]].keygen;
+  return exports[EXPORT_NAMES[set]].keygen;
 }
 
 /** Checks a full keygen through `exports` against the pinned answer. */

@@ -4,17 +4,16 @@ import { describe, expect, test } from "vitest";
 
 import { loadPinnedInventory } from "../inventory/inventory.ts";
 import { PARAMETER_SETS } from "../inventory/model.ts";
-import { freshPackage } from "./load.ts";
+import { EXPORT_NAMES, freshPackage } from "./load.ts";
 
-const { mlDsa44, mlDsa65, mlDsa87 } = await freshPackage();
-const SETS = { "ML-DSA-44": mlDsa44, "ML-DSA-65": mlDsa65, "ML-DSA-87": mlDsa87 } as const;
+const installed = await freshPackage();
 
 const keyGenCases = loadPinnedInventory().applicable.flatMap((vector) =>
   vector.kind === "acvp-keygen" ? [vector] : [],
 );
 
 describe.for(PARAMETER_SETS)("%s keygen", (name) => {
-  const set = SETS[name];
+  const set = installed[EXPORT_NAMES[name]];
   const cases = keyGenCases.filter((vector) => vector.location.parameterSet === name);
 
   test("derives the pinned ACVP raw public keys", () => {
@@ -37,7 +36,7 @@ const zeroSeedCases = loadPinnedInventory().applicable.flatMap((vector) =>
 );
 
 describe.for(PARAMETER_SETS)("%s keygen inputs and outputs", (name) => {
-  const { keygen, publicKeyBytes } = SETS[name];
+  const { keygen, publicKeyBytes } = installed[EXPORT_NAMES[name]];
   const [known] = keyGenCases.filter((vector) => vector.location.parameterSet === name);
   if (known === undefined) {
     throw new Error(`no ACVP keyGen case for ${name}`);

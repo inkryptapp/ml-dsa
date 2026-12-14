@@ -3,7 +3,7 @@ import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, test } from "vitest";
 
 import { PARAMETER_SETS } from "../inventory/model.ts";
-import { freshPackage } from "./load.ts";
+import { EXPORT_NAMES, freshPackage } from "./load.ts";
 
 const original = { ...WebAssembly };
 afterEach(() => Object.assign(WebAssembly, original));
@@ -79,15 +79,9 @@ const WRONG_LENGTH: readonly (readonly [string, () => Uint8Array])[] = [
 ];
 
 describe.for(PARAMETER_SETS)("%s keygen validation", (name) => {
-  const setName = {
-    "ML-DSA-44": "mlDsa44",
-    "ML-DSA-65": "mlDsa65",
-    "ML-DSA-87": "mlDsa87",
-  } as const;
-
   test.for(WRONG_TYPE)("throws TypeError for %s before compiling WebAssembly", async ([, make]) => {
     const counts = countWebAssembly();
-    const { keygen } = (await freshPackage())[setName[name]];
+    const { keygen } = (await freshPackage())[EXPORT_NAMES[name]];
 
     // Reflect.apply passes inputs of the wrong type without a type assertion.
     expect(() => Reflect.apply(keygen, undefined, [make()])).toThrow(TypeError);
@@ -98,7 +92,7 @@ describe.for(PARAMETER_SETS)("%s keygen validation", (name) => {
     "throws RangeError for %s before compiling WebAssembly",
     async ([, make]) => {
       const counts = countWebAssembly();
-      const { keygen } = (await freshPackage())[setName[name]];
+      const { keygen } = (await freshPackage())[EXPORT_NAMES[name]];
       const seed = make();
       const before = seed.slice();
 
