@@ -1,12 +1,17 @@
 import { runInNewContext } from "node:vm";
 
-import { afterEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, describe, expect, test } from "vitest";
 
 import { PARAMETER_SETS } from "../inventory/model.ts";
 import { EXPORT_NAMES, freshPackage } from "./load.ts";
 
-const original = { ...WebAssembly };
+// A spread copy would miss the non-enumerable constructors, so name each replaced member.
+const original = { Module: WebAssembly.Module, Instance: WebAssembly.Instance };
 afterEach(() => Object.assign(WebAssembly, original));
+afterAll(() => {
+  expect(WebAssembly.Module).toBe(original.Module);
+  expect(WebAssembly.Instance).toBe(original.Instance);
+});
 
 /** Counts compilations and instantiations without changing them. */
 function countWebAssembly(): { compiled: number; instantiated: number } {

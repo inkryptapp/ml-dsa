@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, describe, expect, test } from "vitest";
 
 import { freshPackage } from "./load.ts";
 
@@ -8,8 +8,20 @@ const LENGTHS = {
   mlDsa87: { seedBytes: 32, randomnessBytes: 32, publicKeyBytes: 2592, signatureBytes: 4627 },
 } as const;
 
-const original = { ...WebAssembly };
+// A spread copy would miss the non-enumerable constructors, so name each replaced member.
+const original = {
+  Module: WebAssembly.Module,
+  Instance: WebAssembly.Instance,
+  compile: WebAssembly.compile,
+  compileStreaming: WebAssembly.compileStreaming,
+  instantiate: WebAssembly.instantiate,
+  instantiateStreaming: WebAssembly.instantiateStreaming,
+};
 afterEach(() => Object.assign(WebAssembly, original));
+afterAll(() => {
+  expect(WebAssembly.Module).toBe(original.Module);
+  expect(WebAssembly.Instance).toBe(original.Instance);
+});
 
 /** Makes every way to compile or instantiate WebAssembly throw. */
 function blockWebAssembly(): void {
