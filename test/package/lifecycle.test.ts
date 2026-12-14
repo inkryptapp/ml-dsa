@@ -1,6 +1,6 @@
 // Initialization, cleanup and recovery of the installed package, observed through private
 // Node.js access to its WebAssembly (see private.ts).
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { mldsaWasmBase64 } from "../../src/generated/mldsa-wasm.ts";
 import { loadPinnedInventory } from "../inventory/inventory.ts";
@@ -115,6 +115,41 @@ describe("initialization", () => {
 
     expect(interception.compiled).toHaveLength(2);
     expect(interception.instances).toHaveLength(2);
+  });
+
+  test("propagates a failed replacement instantiation unchanged, then recovers from the compiled module", async () => {
+    const thrown = new WebAssembly.RuntimeError("unreachable");
+    const failure = new WebAssembly.LinkError("replacement failed");
+    let created = 0;
+    const interception = intercept({
+      exports: (real) => {
+        created += 1;
+        if (created === 1) {
+          return withExports(real, {
+            [KEYPAIR["ML-DSA-65"]]: () => {
+              throw thrown;
+            },
+          });
+        }
+        if (created === 2) {
+          throw failure;
+        }
+        return real.exports;
+      },
+    });
+    const exports = await freshPackage();
+    const { seed } = knownAnswer("ML-DSA-65");
+    expect(thrownBy(() => exports.mlDsa65.keygen(seed))).toBe(thrown);
+    const decoded = vi.spyOn(globalThis, "atob");
+    onTestFinished(() => decoded.mockRestore());
+
+    expect(thrownBy(() => exports.mlDsa65.keygen(seed))).toBe(failure);
+    expect(interception.instances).toHaveLength(2);
+    expectWorking(exports, "ML-DSA-65");
+
+    expect(decoded).not.toHaveBeenCalled();
+    expect(interception.compiled).toHaveLength(1);
+    expect(interception.instances).toHaveLength(3);
   });
 
   const LAYOUT_DEFECTS: readonly (readonly [
