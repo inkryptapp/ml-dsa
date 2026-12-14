@@ -17,9 +17,13 @@ declare module "vitest" {
 }
 
 const root = join(import.meta.dirname, "..", "..");
-// The shell finds npm.cmd on Windows.
+// `npm test` names its CLI script in npm_execpath. Node.js runs it without a shell, which would
+// split paths with spaces on Windows.
+const npmCli = process.env["npm_execpath"];
 const npm = (args: readonly string[], cwd: string): string =>
-  execFileSync("npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
+  npmCli === undefined
+    ? execFileSync("npm", args, { cwd, encoding: "utf8" })
+    : execFileSync(process.execPath, [npmCli, ...args], { cwd, encoding: "utf8" });
 
 /** Reads the tarball file names from what `npm pack --json` prints. */
 function tarballNames(output: string): string[] {
