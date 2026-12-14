@@ -44,6 +44,9 @@ export const WORKSPACE_SLOTS: readonly WorkspaceSlot[] = [
   { name: "message", offset: 12_464, capacity: 1_048_575 },
 ];
 
+/** Workspace bytes through the message slot at full capacity, including padding. */
+const WORKSPACE_BYTES = Math.max(...WORKSPACE_SLOTS.map((slot) => slot.offset + slot.capacity));
+
 const EXPORTS = [
   ...["44", "65", "87"].flatMap((level) =>
     ["keypair_internal", "signature_internal", "verify_internal"].map(
@@ -126,13 +129,10 @@ function dataSegments(bytes: Uint8Array): (readonly [start: number, end: number]
 /**
  * Instantiates the module without imports and checks its exports and memory layout: fixed
  * unshared memory, a 16-byte-aligned stack first from address 0, all static data between
- * `__stack_high` and `__heap_base`, then `slots` at full capacity within the fixed pages.
- * Every rebuild and the tests of the committed module run these checks.
+ * `__stack_high` and `__heap_base`, then the workspace slots at full capacity within the fixed
+ * pages. Every rebuild and the tests of the committed module run these checks.
  */
-export function checkModule(
-  bytes: Uint8Array<ArrayBuffer>,
-  slots: readonly WorkspaceSlot[] = WORKSPACE_SLOTS,
-): Layout {
+export function checkModule(bytes: Uint8Array<ArrayBuffer>): Layout {
   const problems: string[] = [];
   const check = (ok: boolean, message: string) => {
     if (!ok) {
@@ -177,23 +177,8 @@ export function checkModule(
   const stackHigh = global("__stack_high");
   const heapBase = global("__heap_base");
   const memoryBytes = memory.buffer.byteLength;
-  const last = slots.at(-1);
-  if (last === undefined) {
-    throw new Error("workspace has no slots");
-  }
-  slots.forEach((slot) => {
-    if (
-      !Number.isSafeInteger(slot.offset) ||
-      !Number.isSafeInteger(slot.capacity) ||
-      slot.capacity <= 0
-    ) {
-      throw new Error(
-        `${slot.name} slot has offset ${slot.offset} and capacity ${slot.capacity}; both must be integers and the capacity positive`,
-      );
-    }
-  });
   const workspaceStart = Math.ceil(heapBase / 16) * 16;
-  const workspaceEnd = workspaceStart + last.offset + last.capacity;
+  const workspaceEnd = workspaceStart + WORKSPACE_BYTES;
 
   check(memory.buffer instanceof ArrayBuffer, "memory is shared");
   check(
@@ -220,33 +205,14 @@ export function checkModule(
       `data segment ${index} at [${start}, ${end}) is outside [${stackHigh}, ${heapBase})`,
     );
   });
-  slots.forEach((slot, index) => {
-    check(
-      slot.offset % 16 === 0,
-      `${slot.name} slot at offset ${slot.offset} is not 16-byte aligned`,
-    );
-    const previous = slots[index - 1];
-    if (previous === undefined) {
-      check(
-        slot.offset === 0,
-        `${slot.name} slot at offset ${slot.offset} does not start the workspace at offset 0`,
-      );
-    } else {
-      const previousEnd = previous.offset + previous.capacity;
-      check(
-        slot.offset >= previousEnd,
-        `${slot.name} slot at offset ${slot.offset} overlaps the ${previous.name} slot ending at ${previousEnd}`,
-      );
-    }
-  });
   check(
     workspaceEnd <= memoryBytes,
-    `${last.name} slot ends at ${workspaceEnd}, beyond memory (${memoryBytes} bytes)`,
+    `workspace ends at ${workspaceEnd}, beyond memory (${memoryBytes} bytes)`,
   );
   const pages = Math.ceil(workspaceEnd / PAGE_BYTES);
   check(
     pages === MEMORY_PAGES,
-    `${last.name} slot ends at ${workspaceEnd}, which needs ${pages} pages, not ${MEMORY_PAGES}`,
+    `workspace ends at ${workspaceEnd}, which needs ${pages} pages, not ${MEMORY_PAGES}`,
   );
   if (problems.length > 0) {
     throw new Error(problems.join("\n"));

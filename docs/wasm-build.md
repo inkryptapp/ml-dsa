@@ -50,11 +50,15 @@ Both rebuild commands run `scripts/wasm/main.ts`, which:
 1. Requires `vendor/mldsa-native` to be checked out at the pinned commit and
    `.gitmodules`, `vendor/mldsa-native` and `scripts/wasm` to have no staged,
    unstaged or untracked changes.
-2. Pulls the image by digest for `linux/amd64`, checks that the local image is
-   `linux/amd64`, and requires Clang 23.1.6, LLD 23.1.6 and SDK LLVM 23.1.6.
+2. Pulls the image by digest for `linux/amd64` unless a local `linux/amd64`
+   copy of that digest exists, then checks that the local image is
+   `linux/amd64`.
 3. Streams `git archive` of the pinned commit's `mldsa/` directory into a new
-   container with no network and runs `scripts/wasm/build.sh` in a fresh
-   temporary directory. The container writes the linked module to stdout.
+   container with no network or implicit pull and runs `scripts/wasm/build.sh` in a fresh
+   temporary directory. The container prints `clang --version`,
+   `wasm-ld --version` and the SDK `VERSION` file to stderr, then writes the
+   linked module to stdout. `main.ts` prints that stderr and rejects the build
+   unless it reports Clang 23.1.6, LLD 23.1.6 and SDK LLVM 23.1.6.
 4. Saves the rebuilt module to a new temporary directory, prints its path,
    and runs the module checks below.
 5. For `verify`, `verifyReference` in `scripts/wasm/module.ts` reads the
@@ -143,12 +147,17 @@ committed module and on small synthetic modules that break each rule:
   `__heap_base`.
 - Every data segment is active with a constant offset and lies within
   `__stack_high` to `__heap_base`.
-- The workspace slots (`WORKSPACE_SLOTS`, from spec #21 Implementation
-  Decision 5) have 16-byte-aligned offsets and disjoint ranges in address
-  order, starting at the first 16-byte boundary at or above `__heap_base`.
-  The message slot at full capacity ends 1,061,039 bytes after that start,
-  including padding. The end must fit in memory, and `MEMORY_PAGES` must be
-  the smallest page count that holds it.
+- The workspace starts at the first 16-byte boundary at or above
+  `__heap_base`. Its end, after the message slot at full capacity, must fit
+  in memory, and `MEMORY_PAGES` must be the smallest page count that holds
+  it.
+
+The workspace slots (`WORKSPACE_SLOTS`, from spec #21 Implementation
+Decision 5) are constants, so `test/wasm-module.test.ts` checks them
+directly: the first slot is at offset 0, every offset is 16-byte aligned,
+every capacity is a positive integer, the ranges are disjoint in address
+order, and the message slot ends 1,061,039 bytes after the workspace start,
+including padding.
 
 ## Memory layout
 
