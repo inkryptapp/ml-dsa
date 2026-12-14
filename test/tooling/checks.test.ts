@@ -35,15 +35,29 @@ interface Result {
   output: string;
 }
 
-function run(cwd: string, command: string, args: string[], input = ""): Promise<Result> {
+function run(cwd: string, command: string, args: string[], input?: string): Promise<Result> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env });
+    // Open stdin only for commands that read it. A pipe nobody reads fails with EPIPE once the
+    // command exits first.
+    const child = spawn(command, args, {
+      cwd,
+      env,
+      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+    });
     let output = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
-    child.stderr.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
+    child.stdout?.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
+    child.stderr?.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
     child.on("error", reject);
     child.on("close", (status) => resolve({ status, output }));
-    child.stdin.end(input);
+    if (input !== undefined) {
+      // The command may still exit before reading all of its input; its status is the result.
+      child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EPIPE") {
+          reject(error);
+        }
+      });
+      child.stdin?.end(input);
+    }
   });
 }
 
