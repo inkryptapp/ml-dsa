@@ -101,7 +101,9 @@ function signSeedBoundary(
   test: Fields,
 ): Boundary {
   if (record.result === "invalid") {
-    return record.sig.length === 0 ? "public" : test.fail("invalid signing case must have an empty sig");
+    return record.sig.length === 0
+      ? "public"
+      : test.fail("invalid signing case must have an empty sig");
   }
   if (record.msg === undefined) {
     if (record.rnd !== undefined || record.mu === undefined) {
@@ -129,7 +131,9 @@ function commonFields(test: Fields, location: CaseLocation) {
   return {
     location,
     comment: test.string("comment"),
-    flags: flags.map((flag) => (typeof flag === "string" ? flag : test.fail("flags must be strings"))),
+    flags: flags.map((flag) =>
+      typeof flag === "string" ? flag : test.fail("flags must be strings"),
+    ),
     result: test.oneOf("result", ["valid", "invalid"]),
     msg: test.optionalBytes("msg"),
     ctx: test.optionalBytes("ctx"),

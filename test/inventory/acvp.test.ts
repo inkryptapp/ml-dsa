@@ -16,7 +16,10 @@ const DIR = "test/vectors/acvp";
 /** Builds the prompt, expected-result and projection files of one synthetic ACVP suite. */
 function suite(mode: string, revision: string, groups: readonly GroupSpec[], header: Json = {}) {
   const top = { vsId: 42, algorithm: "ML-DSA", mode, revision, isSample: false, ...header };
-  const file = (name: string, pick: (spec: GroupSpec, index: number) => { group: Json; tests: Json[] }) => ({
+  const file = (
+    name: string,
+    pick: (spec: GroupSpec, index: number) => { group: Json; tests: Json[] },
+  ) => ({
     path: `${DIR}/ML-DSA-${mode}-${revision}/${name}`,
     json: JSON.parse(
       JSON.stringify({
@@ -29,7 +32,10 @@ function suite(mode: string, revision: string, groups: readonly GroupSpec[], hea
     ),
   });
   return {
-    prompt: file("prompt.json", (spec) => ({ group: spec.prompt, tests: spec.tests.map((t) => t.prompt) })),
+    prompt: file("prompt.json", (spec) => ({
+      group: spec.prompt,
+      tests: spec.tests.map((t) => t.prompt),
+    })),
     expected: file("expectedResults.json", (spec) => ({
       group: {},
       tests: spec.tests.map((t) => ({ tcId: t.prompt.tcId, ...t.expected })),
@@ -44,10 +50,10 @@ function suite(mode: string, revision: string, groups: readonly GroupSpec[], hea
 const SIG = { signature: "5151" };
 const PK = { pk: "0b0c" };
 
-function tr1Group(group: Json, test: Json, tcId = 1): GroupSpec {
+function tr1Group(group: Json, test: Json, tcId = 1, projection: Json = PK): GroupSpec {
   return {
     prompt: { testType: "AFT", parameterSet: "ML-DSA-65", ...group },
-    tests: [{ prompt: { tcId, ...test }, expected: SIG, projection: PK }],
+    tests: [{ prompt: { tcId, ...test }, expected: SIG, projection }],
   };
 }
 
@@ -64,7 +70,10 @@ describe("keyGen", () => {
       },
     ]);
 
-    const { applicable, excluded } = inventoryAcvpSuite({ prompt: files.prompt, expected: files.expected });
+    const { applicable, excluded } = inventoryAcvpSuite({
+      prompt: files.prompt,
+      expected: files.expected,
+    });
 
     expect(excluded).toEqual([]);
     expect(applicable).toEqual([
@@ -90,12 +99,47 @@ describe("keyGen", () => {
 
 describe("sigGen FIPS204-tr1", () => {
   test.each([
-    ["deterministic pure signing from a seed", { keyFormat: "seed", deterministic: true, ...PURE }, { seed: "aa", ...PURE_INPUT }, "private-deterministic-seed"],
-    ["randomized pure signing from a seed", { keyFormat: "seed", deterministic: false, ...PURE }, { seed: "aa", ...PURE_INPUT, ...RND }, "public"],
-    ["deterministic pure signing from an expanded key", { keyFormat: "expanded", deterministic: true, ...PURE }, { sk: "bb", ...PURE_INPUT }, "private-expanded-key"],
-    ["randomized pure signing from an expanded key", { keyFormat: "expanded", deterministic: false, ...PURE }, { sk: "bb", ...PURE_INPUT, ...RND }, "private-expanded-key"],
-    ["internal signing with M′", { keyFormat: "seed", deterministic: true, signatureInterface: "internal", externalMu: false }, { seed: "aa", message: "01" }, "private-formatted-message"],
-    ["internal signing with μ", { keyFormat: "expanded", deterministic: false, signatureInterface: "internal", externalMu: true }, { sk: "bb", mu: "cc", ...RND }, "private-mu"],
+    [
+      "deterministic pure signing from a seed",
+      { keyFormat: "seed", deterministic: true, ...PURE },
+      { seed: "aa", ...PURE_INPUT },
+      "private-deterministic-seed",
+    ],
+    [
+      "randomized pure signing from a seed",
+      { keyFormat: "seed", deterministic: false, ...PURE },
+      { seed: "aa", ...PURE_INPUT, ...RND },
+      "public",
+    ],
+    [
+      "deterministic pure signing from an expanded key",
+      { keyFormat: "expanded", deterministic: true, ...PURE },
+      { sk: "bb", ...PURE_INPUT },
+      "private-expanded-key",
+    ],
+    [
+      "randomized pure signing from an expanded key",
+      { keyFormat: "expanded", deterministic: false, ...PURE },
+      { sk: "bb", ...PURE_INPUT, ...RND },
+      "private-expanded-key",
+    ],
+    [
+      "internal signing with M′",
+      { keyFormat: "seed", deterministic: true, signatureInterface: "internal", externalMu: false },
+      { seed: "aa", message: "01" },
+      "private-formatted-message",
+    ],
+    [
+      "internal signing with μ",
+      {
+        keyFormat: "expanded",
+        deterministic: false,
+        signatureInterface: "internal",
+        externalMu: true,
+      },
+      { sk: "bb", mu: "cc", ...RND },
+      "private-mu",
+    ],
   ])("routes %s", (_name, group, test, boundary) => {
     const files = suite("sigGen", "FIPS204-tr1", [tr1Group(group, test)]);
 
@@ -106,7 +150,16 @@ describe("sigGen FIPS204-tr1", () => {
 
   test("excludes only external preHash cases as HashML-DSA", () => {
     const files = suite("sigGen", "FIPS204-tr1", [
-      tr1Group({ keyFormat: "seed", deterministic: true, signatureInterface: "external", preHash: "preHash" }, { seed: "aa", ...PURE_INPUT, hashAlg: "SHA2-256" }, 8),
+      tr1Group(
+        {
+          keyFormat: "seed",
+          deterministic: true,
+          signatureInterface: "external",
+          preHash: "preHash",
+        },
+        { seed: "aa", ...PURE_INPUT, hashAlg: "SHA2-256" },
+        8,
+      ),
     ]);
 
     const { applicable, excluded } = inventoryAcvpSuite(files);
@@ -115,7 +168,12 @@ describe("sigGen FIPS204-tr1", () => {
     expect(excluded).toEqual([
       {
         reason: "hashml-dsa",
-        location: expect.objectContaining({ suite: "ML-DSA sigGen", revision: "FIPS204-tr1", group: "tgId 1", caseId: 8 }),
+        location: expect.objectContaining({
+          suite: "ML-DSA sigGen",
+          revision: "FIPS204-tr1",
+          group: "tgId 1",
+          caseId: 8,
+        }),
       },
     ]);
   });
@@ -123,7 +181,13 @@ describe("sigGen FIPS204-tr1", () => {
   test("retains the prompt's group flags and inputs and takes only the public key from the projection", () => {
     const files = suite("sigGen", "FIPS204-tr1", [
       {
-        prompt: { testType: "AFT", parameterSet: "ML-DSA-87", keyFormat: "seed", deterministic: false, ...PURE },
+        prompt: {
+          testType: "AFT",
+          parameterSet: "ML-DSA-87",
+          keyFormat: "seed",
+          deterministic: false,
+          ...PURE,
+        },
         projection: { externalMu: false, cornerCase: "none" },
         tests: [
           {
@@ -142,7 +206,12 @@ describe("sigGen FIPS204-tr1", () => {
       keyFormat: "seed",
       deterministic: false,
       key: { format: "seed", seed: new Uint8Array([0xaa]) },
-      input: { signatureInterface: "external", preHash: "pure", message: new Uint8Array([1, 2]), context: new Uint8Array([3]) },
+      input: {
+        signatureInterface: "external",
+        preHash: "pure",
+        message: new Uint8Array([1, 2]),
+        context: new Uint8Array([3]),
+      },
       rnd: new Uint8Array(32).fill(0x77),
       signature: new Uint8Array([0x51, 0x51]),
       publicKey: new Uint8Array([0x0b, 0x0c]),
@@ -153,7 +222,9 @@ describe("sigGen FIPS204-tr1", () => {
 
 describe("sigGen FIPS204", () => {
   test("uses the supplied expanded key when the group has no keyFormat", () => {
-    const files = suite("sigGen", "FIPS204", [tr1Group({ deterministic: true, ...PURE }, { sk: "bb", ...PURE_INPUT })]);
+    const files = suite("sigGen", "FIPS204", [
+      tr1Group({ deterministic: true, ...PURE }, { sk: "bb", ...PURE_INPUT }),
+    ]);
 
     const [record] = inventoryAcvpSuite(files).applicable;
 
@@ -177,18 +248,42 @@ describe("sigVer", () => {
         ],
       },
       {
-        prompt: { testType: "AFT", parameterSet: "ML-DSA-44", signatureInterface: "internal", externalMu: true },
+        prompt: {
+          testType: "AFT",
+          parameterSet: "ML-DSA-44",
+          signatureInterface: "internal",
+          externalMu: true,
+        },
         tests: [{ prompt: { tcId: 3, ...PK, mu: "cc", ...SIG }, expected: { testPassed: false } }],
       },
       {
-        prompt: { testType: "AFT", parameterSet: "ML-DSA-44", signatureInterface: "external", preHash: "preHash" },
-        tests: [{ prompt: { tcId: 4, ...PK, ...PURE_INPUT, hashAlg: "SHA2-256", ...SIG }, expected: { testPassed: true } }],
+        prompt: {
+          testType: "AFT",
+          parameterSet: "ML-DSA-44",
+          signatureInterface: "external",
+          preHash: "preHash",
+        },
+        tests: [
+          {
+            prompt: { tcId: 4, ...PK, ...PURE_INPUT, hashAlg: "SHA2-256", ...SIG },
+            expected: { testPassed: true },
+          },
+        ],
       },
     ]);
 
-    const { applicable, excluded } = inventoryAcvpSuite({ prompt: files.prompt, expected: files.expected });
+    const { applicable, excluded } = inventoryAcvpSuite({
+      prompt: files.prompt,
+      expected: files.expected,
+    });
 
-    expect(applicable.map((c) => [c.location.caseId, c.boundary, c.kind === "acvp-sigver" && c.testPassed])).toEqual([
+    expect(
+      applicable.map((c) => [
+        c.location.caseId,
+        c.boundary,
+        c.kind === "acvp-sigver" && c.testPassed,
+      ]),
+    ).toEqual([
       [1, "public", true],
       [2, "public", false],
       [3, "private-mu", false],
@@ -199,13 +294,16 @@ describe("sigVer", () => {
 
 describe("failures name the pinned file, suite, revision, set, group and case", () => {
   const promptWhere = `${DIR}/ML-DSA-sigGen-FIPS204-tr1/prompt.json, ACVP ML-DSA sigGen FIPS204-tr1, ML-DSA-65, tgId 1, tcId 1`;
-  const pureSeed = () => tr1Group({ keyFormat: "seed", deterministic: true, ...PURE }, { seed: "aa", ...PURE_INPUT });
+  const pureSeed = () =>
+    tr1Group({ keyFormat: "seed", deterministic: true, ...PURE }, { seed: "aa", ...PURE_INPUT });
 
   test("a prompt without an expected result", () => {
     const files = suite("sigGen", "FIPS204-tr1", [pureSeed()]);
     const expected = { ...files.expected, json: { ...files.expected.json, testGroups: [] } };
 
-    expect(() => inventoryAcvpSuite({ ...files, expected })).toThrow(`${promptWhere}: no matching record in expectedResults.json`);
+    expect(() => inventoryAcvpSuite({ ...files, expected })).toThrow(
+      `${promptWhere}: no matching record in expectedResults.json`,
+    );
   });
 
   test("an expected result without a prompt", () => {
@@ -221,7 +319,9 @@ describe("failures name the pinned file, suite, revision, set, group and case", 
     const files = suite("sigGen", "FIPS204-tr1", [pureSeed()]);
     const other = suite("sigGen", "FIPS204-tr1", [pureSeed()], { vsId: 43 });
 
-    expect(() => inventoryAcvpSuite({ ...files, expected: other.expected })).toThrow(/no matching record in expectedResults\.json/);
+    expect(() => inventoryAcvpSuite({ ...files, expected: other.expected })).toThrow(
+      /no matching record in expectedResults\.json/,
+    );
   });
 
   test("a duplicate tcId", () => {
@@ -234,7 +334,12 @@ describe("failures name the pinned file, suite, revision, set, group and case", 
 
   test("a projection that disagrees with the prompt", () => {
     const files = suite("sigGen", "FIPS204-tr1", [
-      { ...pureSeed(), tests: [{ ...pureSeed().tests[0]!, projection: { ...PK, message: "02" } }] },
+      tr1Group(
+        { keyFormat: "seed", deterministic: true, ...PURE },
+        { seed: "aa", ...PURE_INPUT },
+        1,
+        { ...PK, message: "02" },
+      ),
     ]);
 
     expect(() => inventoryAcvpSuite(files)).toThrow(
@@ -274,7 +379,11 @@ describe("failures name the pinned file, suite, revision, set, group and case", 
 
   test.each([
     ["a missing input field", { seed: "aa", message: "01" }, /missing field "context"/],
-    ["randomness in a deterministic group", { seed: "aa", ...PURE_INPUT, ...RND }, /unexpected field "rnd"/],
+    [
+      "randomness in a deterministic group",
+      { seed: "aa", ...PURE_INPUT, ...RND },
+      /unexpected field "rnd"/,
+    ],
     ["the wrong key format", { sk: "aa", ...PURE_INPUT }, /missing field "seed"/],
   ])("an unexpected record: %s", (_name, test, message) => {
     const files = suite("sigGen", "FIPS204-tr1", [
@@ -288,9 +397,18 @@ describe("failures name the pinned file, suite, revision, set, group and case", 
 
 describe("repeated data", () => {
   test("identical records under distinct IDs are both kept", () => {
-    const group = tr1Group({ keyFormat: "seed", deterministic: true, ...PURE }, { seed: "aa", ...PURE_INPUT });
+    const first = tr1Group(
+      { keyFormat: "seed", deterministic: true, ...PURE },
+      { seed: "aa", ...PURE_INPUT },
+      1,
+    );
+    const second = tr1Group(
+      { keyFormat: "seed", deterministic: true, ...PURE },
+      { seed: "aa", ...PURE_INPUT },
+      2,
+    );
     const files = suite("sigGen", "FIPS204-tr1", [
-      { ...group, tests: [group.tests[0]!, { ...group.tests[0]!, prompt: { ...group.tests[0]!.prompt, tcId: 2 } }] },
+      { ...first, tests: [...first.tests, ...second.tests] },
     ]);
 
     expect(inventoryAcvpSuite(files).applicable.map((c) => c.location.caseId)).toEqual([1, 2]);

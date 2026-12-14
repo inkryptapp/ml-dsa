@@ -86,8 +86,18 @@ describe("readPinnedFiles", () => {
 
 describe("committed vectors", () => {
   test.each([
-    ["acvp", "https://github.com/usnistgov/ACVP-Server", "c719d09ba78c58c8a2083f0967c23fafb2e088bc", 10],
-    ["wycheproof", "https://github.com/C2SP/wycheproof", "c0cfeee0654850a5f407628a00381e6e685227cd", 10],
+    [
+      "acvp",
+      "https://github.com/usnistgov/ACVP-Server",
+      "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+      10,
+    ],
+    [
+      "wycheproof",
+      "https://github.com/C2SP/wycheproof",
+      "c0cfeee0654850a5f407628a00381e6e685227cd",
+      10,
+    ],
   ])("%s files match their pinned commit and digests", (name, repository, commit, count) => {
     const pinned = readPinnedFiles(join(import.meta.dirname, "..", "vectors", name));
 
@@ -95,7 +105,9 @@ describe("committed vectors", () => {
     expect(pinned.commit).toBe(commit);
     expect(pinned.files).toHaveLength(count);
     for (const file of pinned.files) {
-      expect(file.url).toBe(`${repository.replace("github.com", "raw.githubusercontent.com")}/${commit}/${file.upstreamPath}`);
+      expect(file.url).toBe(
+        `${repository.replace("github.com", "raw.githubusercontent.com")}/${commit}/${file.upstreamPath}`,
+      );
     }
   });
 });

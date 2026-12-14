@@ -40,7 +40,11 @@ export type AcvpInput =
       readonly context: Uint8Array;
     }
   /** FIPS 204 M′, used verbatim. */
-  | { readonly signatureInterface: "internal"; readonly externalMu: false; readonly message: Uint8Array }
+  | {
+      readonly signatureInterface: "internal";
+      readonly externalMu: false;
+      readonly message: Uint8Array;
+    }
   | { readonly signatureInterface: "internal"; readonly externalMu: true; readonly mu: Uint8Array };
 
 export type AcvpSigningKey =
@@ -143,7 +147,12 @@ export class InventoryError extends Error {
 
 export function formatLocation(where: PartialLocation): string {
   const suite = [where.source, where.suite, where.revision].filter(Boolean).join(" ");
-  const parts = [suite, where.parameterSet, where.group, where.caseId === undefined ? undefined : `tcId ${where.caseId}`];
+  const parts = [
+    suite,
+    where.parameterSet,
+    where.group,
+    where.caseId === undefined ? undefined : `tcId ${where.caseId}`,
+  ];
   return [where.file, ...parts.filter(Boolean)].join(", ");
 }
 
@@ -198,7 +207,9 @@ export class Fields {
 
   string(key: string): string {
     const value = this.#object[key];
-    return typeof value === "string" ? value : this.fail(`${this.#what} field "${key}" must be a string`);
+    return typeof value === "string"
+      ? value
+      : this.fail(`${this.#what} field "${key}" must be a string`);
   }
 
   integer(key: string): number {
@@ -210,12 +221,16 @@ export class Fields {
 
   boolean(key: string): boolean {
     const value = this.#object[key];
-    return typeof value === "boolean" ? value : this.fail(`${this.#what} field "${key}" must be a boolean`);
+    return typeof value === "boolean"
+      ? value
+      : this.fail(`${this.#what} field "${key}" must be a boolean`);
   }
 
   array(key: string): unknown[] {
     const value = this.#object[key];
-    return Array.isArray(value) ? value : this.fail(`${this.#what} field "${key}" must be an array`);
+    return Array.isArray(value)
+      ? value
+      : this.fail(`${this.#what} field "${key}" must be an array`);
   }
 
   bytes(key: string): Uint8Array {

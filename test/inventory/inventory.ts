@@ -2,7 +2,6 @@ import { join, relative } from "node:path";
 import { inventoryAcvpSuite } from "./acvp.ts";
 import {
   type Boundary,
-  BOUNDARIES,
   type CaseLocation,
   type Inventory,
   PARAMETER_SETS,
@@ -21,8 +20,16 @@ export interface InventoryCounts {
   readonly byBoundary: Readonly<Record<Boundary, PerSet>>;
 }
 
-const each = (count: number): PerSet => ({ "ML-DSA-44": count, "ML-DSA-65": count, "ML-DSA-87": count });
-const sets = (a: number, b: number, c: number): PerSet => ({ "ML-DSA-44": a, "ML-DSA-65": b, "ML-DSA-87": c });
+const each = (count: number): PerSet => ({
+  "ML-DSA-44": count,
+  "ML-DSA-65": count,
+  "ML-DSA-87": count,
+});
+const sets = (a: number, b: number, c: number): PerSet => ({
+  "ML-DSA-44": a,
+  "ML-DSA-65": b,
+  "ML-DSA-87": c,
+});
 
 /** The applicable and excluded records of spec #21, Testing Decision 2, at the pinned commits. */
 export const EXPECTED_COUNTS: InventoryCounts = {
@@ -60,7 +67,9 @@ const VECTORS = join(REPOSITORY_ROOT, "test", "vectors");
  */
 export function loadPinnedInventory(): Inventory {
   const acvp = parsePinned("acvp");
-  const directories = [...new Set(acvp.map((file) => file.path.slice(0, file.path.lastIndexOf("/"))))];
+  const directories = [
+    ...new Set(acvp.map((file) => file.path.slice(0, file.path.lastIndexOf("/")))),
+  ];
   const parts = directories.map((directory) => {
     const pick = (name: string) => acvp.find((file) => file.path === `${directory}/${name}`);
     const prompt = pick("prompt.json");
@@ -69,7 +78,9 @@ export function loadPinnedInventory(): Inventory {
       throw new Error(`${directory}: needs prompt.json and expectedResults.json`);
     }
     const projection = pick("internalProjection.json");
-    return inventoryAcvpSuite(projection === undefined ? { prompt, expected } : { prompt, expected, projection });
+    return inventoryAcvpSuite(
+      projection === undefined ? { prompt, expected } : { prompt, expected, projection },
+    );
   });
   for (const file of parsePinned("wycheproof")) {
     parts.push(inventoryWycheproofFile(file));
@@ -98,7 +109,11 @@ export function suiteLabel(location: CaseLocation): string {
 }
 
 export function countInventory(inventory: Inventory): InventoryCounts {
-  const zero = (): Record<ParameterSet, number> => ({ "ML-DSA-44": 0, "ML-DSA-65": 0, "ML-DSA-87": 0 });
+  const zero = (): Record<ParameterSet, number> => ({
+    "ML-DSA-44": 0,
+    "ML-DSA-65": 0,
+    "ML-DSA-87": 0,
+  });
   const applicableBySuite: Record<string, Record<ParameterSet, number>> = {};
   const excludedBySuite: Record<string, Record<ParameterSet, number>> = {};
   const byBoundary: Record<Boundary, Record<ParameterSet, number>> = {
@@ -122,7 +137,11 @@ export function countInventory(inventory: Inventory): InventoryCounts {
 /** Throws with one line per suite, boundary and set whose count differs from `expected`. */
 export function checkInventoryCounts(actual: InventoryCounts, expected: InventoryCounts): void {
   const differences: string[] = [];
-  const compare = (label: string, found: Readonly<Record<string, PerSet>>, wanted: Readonly<Record<string, PerSet>>) => {
+  const compare = (
+    label: string,
+    found: Readonly<Record<string, PerSet>>,
+    wanted: Readonly<Record<string, PerSet>>,
+  ) => {
     for (const key of [...new Set([...Object.keys(wanted), ...Object.keys(found)])].sort()) {
       for (const set of PARAMETER_SETS) {
         const want = wanted[key]?.[set] ?? 0;

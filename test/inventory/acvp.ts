@@ -28,7 +28,9 @@ interface Entry {
   readonly group: Fields;
   readonly test: Fields;
   /** Expected-result groups carry no parameterSet. */
-  readonly where: Omit<CaseLocation, "parameterSet"> & { readonly parameterSet: ParameterSet | undefined };
+  readonly where: Omit<CaseLocation, "parameterSet"> & {
+    readonly parameterSet: ParameterSet | undefined;
+  };
 }
 
 /**
@@ -41,16 +43,22 @@ export function inventoryAcvpSuite(files: AcvpSuiteFiles): Inventory {
   const expected = readEntries(files.expected, "expected");
   const mode = prompts.mode;
   if (mode === "sigGen" && files.projection === undefined) {
-    throw new Error(`${files.prompt.path}: sigGen needs internalProjection.json for verification keys`);
+    throw new Error(
+      `${files.prompt.path}: sigGen needs internalProjection.json for verification keys`,
+    );
   }
-  const projections = files.projection === undefined ? undefined : readEntries(files.projection, "projection");
+  const projections =
+    files.projection === undefined ? undefined : readEntries(files.projection, "projection");
 
   const applicable: VectorCase[] = [];
   const excluded: ExcludedCase[] = [];
   for (const [key, prompt] of prompts.entries) {
     const answer = take(expected.entries, key, prompt, files.expected.path);
     const projection = projections && take(projections.entries, key, prompt, projections.path);
-    const location: CaseLocation = { ...prompt.where, parameterSet: prompt.group.oneOf("parameterSet", PARAMETER_SETS) };
+    const location: CaseLocation = {
+      ...prompt.where,
+      parameterSet: prompt.group.oneOf("parameterSet", PARAMETER_SETS),
+    };
     const record = classify(mode, prompt, answer, projection, location);
     if ("reason" in record) {
       excluded.push(record);
@@ -87,14 +95,20 @@ function readEntries(file: ParsedFile, role: "prompt" | "expected" | "projection
   const mode = top.oneOf("mode", MODES);
   const revision = top.oneOf("revision", REVISIONS);
   const vsId = top.integer("vsId");
-  const suiteWhere = { source: "ACVP", file: file.path, suite: `ML-DSA ${mode}`, revision } as const;
+  const suiteWhere = {
+    source: "ACVP",
+    file: file.path,
+    suite: `ML-DSA ${mode}`,
+    revision,
+  } as const;
 
   const entries = new Map<string, Entry>();
   for (const groupJson of top.array("testGroups")) {
     const tgId = new Fields(groupJson, suiteWhere, "test group").integer("tgId");
     const groupWhere = { ...suiteWhere, group: `tgId ${tgId}` };
     const probe = new Fields(groupJson, groupWhere, "test group");
-    const parameterSet = role === "expected" ? undefined : probe.oneOf("parameterSet", PARAMETER_SETS);
+    const parameterSet =
+      role === "expected" ? undefined : probe.oneOf("parameterSet", PARAMETER_SETS);
     const group = new Fields(groupJson, { ...groupWhere, parameterSet }, "test group");
     for (const testJson of group.array("tests")) {
       const caseId = new Fields(testJson, { ...groupWhere, parameterSet }, "test").integer("tcId");
@@ -134,9 +148,17 @@ function classify(
       };
     }
     case "sigGen":
-      return sigGenCase(prompt, answer, projection ?? prompt.test.fail("no internalProjection.json record"), location);
+      return sigGenCase(
+        prompt,
+        answer,
+        projection ?? prompt.test.fail("no internalProjection.json record"),
+        location,
+      );
     case "sigVer": {
-      prompt.group.expectKeys(["tgId", "testType", "parameterSet", "signatureInterface", "tests"], ["preHash", "externalMu"]);
+      prompt.group.expectKeys(
+        ["tgId", "testType", "parameterSet", "signatureInterface", "tests"],
+        ["preHash", "externalMu"],
+      );
       prompt.group.oneOf("testType", ["AFT"]);
       answer.test.expectKeys(["tcId", "testPassed"]);
       const input = readInput(prompt, ["pk", "signature"]);
@@ -156,11 +178,24 @@ function classify(
   }
 }
 
-function sigGenCase(prompt: Entry, answer: Entry, projection: Entry, location: CaseLocation): VectorCase | ExcludedCase {
+function sigGenCase(
+  prompt: Entry,
+  answer: Entry,
+  projection: Entry,
+  location: CaseLocation,
+): VectorCase | ExcludedCase {
   const group = prompt.group;
   const tr1 = location.revision === "FIPS204-tr1";
   group.expectKeys(
-    ["tgId", "testType", "parameterSet", "deterministic", "signatureInterface", "tests", ...(tr1 ? ["keyFormat"] : [])],
+    [
+      "tgId",
+      "testType",
+      "parameterSet",
+      "deterministic",
+      "signatureInterface",
+      "tests",
+      ...(tr1 ? ["keyFormat"] : []),
+    ],
     ["preHash", "externalMu"],
   );
   group.oneOf("testType", ["AFT"]);
@@ -181,7 +216,11 @@ function sigGenCase(prompt: Entry, answer: Entry, projection: Entry, location: C
   // Pure signing is public only with a seed and caller randomness; the public API never
   // signs deterministically or from an expanded key.
   const pureBoundary: Boundary =
-    key.format === "expanded" ? "private-expanded-key" : deterministic ? "private-deterministic-seed" : "public";
+    key.format === "expanded"
+      ? "private-expanded-key"
+      : deterministic
+        ? "private-deterministic-seed"
+        : "public";
   return {
     kind: "acvp-siggen",
     boundary: inputBoundary(input) ?? pureBoundary,
@@ -208,18 +247,32 @@ function inputBoundary(input: AcvpInput): Boundary | undefined {
  * Reads the signed input selected by the group's signatureInterface and either preHash or
  * externalMu, and checks that the test has exactly those fields plus `otherFields`.
  */
-function readInput({ group, test }: Entry, otherFields: readonly string[]): AcvpInput | "hashml-dsa" {
+function readInput(
+  { group, test }: Entry,
+  otherFields: readonly string[],
+): AcvpInput | "hashml-dsa" {
   const signatureInterface = group.oneOf("signatureInterface", ["external", "internal"]);
   if (signatureInterface === "external") {
     if (group.has("externalMu")) {
       group.fail('external test group has unexpected field "externalMu"');
     }
     const preHash = group.oneOf("preHash", ["pure", "preHash"]);
-    test.expectKeys(["tcId", "message", "context", ...(preHash === "preHash" ? ["hashAlg"] : []), ...otherFields]);
+    test.expectKeys([
+      "tcId",
+      "message",
+      "context",
+      ...(preHash === "preHash" ? ["hashAlg"] : []),
+      ...otherFields,
+    ]);
     if (preHash === "preHash") {
       return "hashml-dsa";
     }
-    return { signatureInterface, preHash, message: test.bytes("message"), context: test.bytes("context") };
+    return {
+      signatureInterface,
+      preHash,
+      message: test.bytes("message"),
+      context: test.bytes("context"),
+    };
   }
   if (group.has("preHash")) {
     group.fail('internal test group has unexpected field "preHash"');
@@ -253,5 +306,7 @@ function checkProjection(prompt: Entry, answer: Entry, projection: Entry): void 
 
 /** Hex strings compare case-insensitively; other JSON values compare exactly. */
 function sameValue(a: unknown, b: unknown): boolean {
-  return typeof a === "string" && typeof b === "string" ? a.toLowerCase() === b.toLowerCase() : a === b;
+  return typeof a === "string" && typeof b === "string"
+    ? a.toLowerCase() === b.toLowerCase()
+    : a === b;
 }

@@ -82,17 +82,30 @@ describe("pinned inventory", () => {
   test("routes the Wycheproof cases that spec #21 names by ID", () => {
     const find = (set: string, suite: string, caseId: number) =>
       inventory.applicable.find(
-        (c) => c.location.parameterSet === set && c.location.suite === suite && c.location.caseId === caseId,
+        (c) =>
+          c.location.parameterSet === set &&
+          c.location.suite === suite &&
+          c.location.caseId === caseId,
       );
 
-    for (const [set, rndId] of [["ML-DSA-44", 90], ["ML-DSA-65", 109], ["ML-DSA-87", 100]] as const) {
+    for (const [set, rndId] of [
+      ["ML-DSA-44", 90],
+      ["ML-DSA-65", 109],
+      ["ML-DSA-87", 100],
+    ] as const) {
       expect(find(set, "sign_seed", rndId)).toMatchObject({ boundary: "public", result: "valid" });
       expect(find(set, "sign_seed", 5)).toMatchObject({ boundary: "public", result: "invalid" });
       const longContext = find(set, "sign_seed", 5);
       expect(longContext?.kind === "wycheproof-sign-seed" && longContext.ctx?.length).toBe(256);
     }
-    expect(find("ML-DSA-87", "verify", 240)).toMatchObject({ result: "valid", flags: ["MissingReduction"] });
-    expect(find("ML-DSA-87", "verify", 241)).toMatchObject({ result: "invalid", flags: ["MissingReduction"] });
+    expect(find("ML-DSA-87", "verify", 240)).toMatchObject({
+      result: "valid",
+      flags: ["MissingReduction"],
+    });
+    expect(find("ML-DSA-87", "verify", 241)).toMatchObject({
+      result: "invalid",
+      flags: ["MissingReduction"],
+    });
   });
 
   test("reports counts by suite, set and boundary as fixture counts, not execution results", () => {
@@ -131,7 +144,9 @@ describe("count check", () => {
     publicKey: new Uint8Array(),
   });
   const expected: InventoryCounts = {
-    applicableBySuite: { "Wycheproof verify testvectors_v1": { "ML-DSA-44": 2, "ML-DSA-65": 0, "ML-DSA-87": 0 } },
+    applicableBySuite: {
+      "Wycheproof verify testvectors_v1": { "ML-DSA-44": 2, "ML-DSA-65": 0, "ML-DSA-87": 0 },
+    },
     excludedBySuite: {},
     byBoundary: {
       public: { "ML-DSA-44": 2, "ML-DSA-65": 0, "ML-DSA-87": 0 },
@@ -144,7 +159,10 @@ describe("count check", () => {
   };
 
   test("accepts counts that match", () => {
-    const inventory: Inventory = { applicable: [record("ML-DSA-44", 1), record("ML-DSA-44", 2)], excluded: [] };
+    const inventory: Inventory = {
+      applicable: [record("ML-DSA-44", 1), record("ML-DSA-44", 2)],
+      excluded: [],
+    };
 
     expect(() => checkInventoryCounts(countInventory(inventory), expected)).not.toThrow();
   });
@@ -152,7 +170,12 @@ describe("count check", () => {
   test("names every suite, boundary and set with a missing or unexpected record", () => {
     const inventory: Inventory = {
       applicable: [record("ML-DSA-44", 1), record("ML-DSA-87", 2)],
-      excluded: [{ location: { ...location("ML-DSA-65", 3), suite: "sign_noseed" }, reason: "private-key-import" }],
+      excluded: [
+        {
+          location: { ...location("ML-DSA-65", 3), suite: "sign_noseed" },
+          reason: "private-key-import",
+        },
+      ],
     };
 
     expect(() => checkInventoryCounts(countInventory(inventory), expected)).toThrow(

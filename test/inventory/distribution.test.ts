@@ -1,5 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { afterAll, expect, test } from "vitest";
@@ -15,7 +24,9 @@ afterAll(() => rmSync(mirror, { recursive: true, force: true }));
  * file under test/.
  */
 test("npm pack leaves out the vector fixtures and inventory code", () => {
-  const manifest: Record<string, unknown> = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const manifest: Record<string, unknown> = JSON.parse(
+    readFileSync(join(root, "package.json"), "utf8"),
+  );
   writeFileSync(join(mirror, "package.json"), JSON.stringify({ version: "0.0.0", ...manifest }));
   for (const name of [".npmignore", ".gitignore"]) {
     if (existsSync(join(root, name))) {
@@ -31,7 +42,10 @@ test("npm pack leaves out the vector fixtures and inventory code", () => {
     writeFileSync(join(mirror, path), isIgnoreFile ? readFileSync(join(root, path)) : "");
   }
 
-  const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: mirror, encoding: "utf8" });
+  const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+    cwd: mirror,
+    encoding: "utf8",
+  });
   const packs: { files: { path: string }[] }[] = JSON.parse(output);
   const packed = packs.flatMap((pack) => pack.files.map((file) => file.path));
 
