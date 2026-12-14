@@ -229,7 +229,7 @@ describe.for(PARAMETER_SETS)("%s keygen cleanup", (set) => {
     async ([, make]) => {
       const failure = make();
       let calls = 0;
-      let fail = true;
+      let fail = false;
       const interception = intercept({
         exports: (real) => {
           const keypair = real.exports[KEYPAIR[set]];
@@ -250,19 +250,17 @@ describe.for(PARAMETER_SETS)("%s keygen cleanup", (set) => {
       });
       const exports = await freshPackage();
       const { seed } = knownAnswer(set);
-
-      expect(thrownBy(() => keygenOf(exports, set)(seed))).toBe(failure);
-      expect(calls).toBe(1);
+      expectWorking(exports, set);
       const [retired] = interception.instances;
       if (retired === undefined) {
         throw new Error("no instance");
       }
-      expect(
-        retired.memory.subarray(retired.stackLow, retired.stackHigh).every((b) => b === 0),
-      ).toBe(true);
-      expect(
-        retired.memory.subarray(retired.heapBase, retired.messageSlot).every((b) => b === 0),
-      ).toBe(true);
+      const expectCleared = prefill(retired);
+      fail = true;
+
+      expect(thrownBy(() => keygenOf(exports, set)(seed))).toBe(failure);
+      expect(calls).toBe(2);
+      expectCleared();
 
       fail = false;
       expectWorking(exports, set);
