@@ -38,7 +38,7 @@ Every pull request and push to `main` runs these workflows:
 
 The checks enforce these rules:
 
-- TypeScript compiles in strict mode with target ES2022 and the `ES2022`, `ES2024.ArrayBuffer` and `WebWorker` libraries. Implicit `any` fails the type check.
+- TypeScript extends [`@tsconfig/strictest`](https://github.com/tsconfig/bases) with target ES2022 and the `ES2022`, `ES2024.ArrayBuffer` and `WebWorker` libraries. Besides `strict`, this turns on checks such as `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature` and unused locals and parameters. The config turns the preset's `skipLibCheck` back off so declaration files are checked too. Implicit `any` fails the type check.
 - Every conditional body needs braces.
 - Explicit `any`, non-null assertions and `@ts-` suppression comments are errors.
 - Type assertions are errors. A WASM boundary may use one when nothing else can express the type. Put a disable comment directly above it that states why:
