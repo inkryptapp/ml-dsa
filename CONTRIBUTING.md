@@ -2,7 +2,7 @@
 
 ## Set up
 
-Use Node.js 22 or later and the npm version bundled with it.
+Develop with Node.js 22.22.1 or later and the npm version bundled with it. The pinned lint-staged in the pre-commit hook needs 22.22.1, Vitest needs 22.12, and the WebAssembly scripts run TypeScript directly, which needs 22.18. The `engines` field stays at `>=22` because it describes what consumers of the package need, not what development needs.
 
 ```sh
 npm ci
@@ -22,9 +22,32 @@ Each Git worktree needs its own `npm ci`. The hook is shared by all worktrees of
 | `npm run typecheck`      | Strict TypeScript, without emitting files.                                         |
 | `npm run format`         | Formats the whole tree in place.                                                   |
 | `npm run check:pr-title` | Checks a pull request title read from standard input against Conventional Commits. |
-| `npm test`               | Runs the Vitest suite.                                                             |
+| `npm test`               | Runs the Vitest suite, including the checks of the committed WebAssembly module.   |
 
 The checks never modify files. CI fails if they leave the worktree changed.
+
+## Rebuild the WebAssembly module
+
+Ordinary TypeScript work uses the committed module in `src/generated/` and needs neither the submodule nor a container runtime. To rebuild or verify the module, initialize the pinned upstream sources and have Docker or Podman able to run `linux/amd64` images:
+
+```sh
+git submodule update --init vendor/mldsa-native
+npm run verify:wasm   # rebuild and require byte-identical output; never writes the reference
+npm run build:wasm    # rebuild and rewrite src/generated/mldsa-wasm.ts
+```
+
+[docs/wasm-build.md](docs/wasm-build.md) records the toolchain, flags, memory layout and the checks every rebuild passes.
+
+## Continuous integration
+
+Every pull request and push to `main` runs these workflows:
+
+| Workflow                         | What it runs                                                             |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| `.github/workflows/ci.yml`       | `npm run check`, then confirms the worktree is unchanged.                |
+| `.github/workflows/test.yml`     | `npm test` on Node.js 22, 24 and 26.                                     |
+| `.github/workflows/wasm.yml`     | `npm run verify:wasm` with the submodule checked out.                    |
+| `.github/workflows/pr-title.yml` | `npm run check:pr-title` on the pull request title (pull requests only). |
 
 The checks enforce these rules:
 
