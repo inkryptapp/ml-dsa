@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -42,11 +42,10 @@ test("npm pack leaves out the vector fixtures and inventory code", () => {
     writeFileSync(join(mirror, path), isIgnoreFile ? readFileSync(join(root, path)) : "");
   }
 
-  const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+  // A fixed command line through the shell also finds npm.cmd on Windows.
+  const output = execSync("npm pack --dry-run --json --ignore-scripts", {
     cwd: mirror,
     encoding: "utf8",
-    // Windows installs npm as npm.cmd, which only a shell can launch.
-    shell: process.platform === "win32",
   });
   const packs: { files: { path: string }[] }[] = JSON.parse(output);
   const packed = packs.flatMap((pack) => pack.files.map((file) => file.path));
