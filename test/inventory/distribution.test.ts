@@ -27,6 +27,9 @@ test("npm pack leaves out the vector fixtures and inventory code", () => {
   const manifest: Record<string, unknown> = JSON.parse(
     readFileSync(join(root, "package.json"), "utf8"),
   );
+  // npm 10 runs `prepare` during `npm pack` even with --ignore-scripts, and its output would
+  // corrupt the JSON on stdout. Scripts don't affect which files are packed.
+  delete manifest["scripts"];
   writeFileSync(join(mirror, "package.json"), JSON.stringify({ version: "0.0.0", ...manifest }));
   for (const name of [".npmignore", ".gitignore"]) {
     if (existsSync(join(root, name))) {
