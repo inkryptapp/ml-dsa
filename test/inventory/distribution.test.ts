@@ -45,6 +45,8 @@ test("npm pack leaves out the vector fixtures and inventory code", () => {
   const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
     cwd: mirror,
     encoding: "utf8",
+    // Windows installs npm as npm.cmd, which only a shell can launch.
+    shell: process.platform === "win32",
   });
   const packs: { files: { path: string }[] }[] = JSON.parse(output);
   const packed = packs.flatMap((pack) => pack.files.map((file) => file.path));
