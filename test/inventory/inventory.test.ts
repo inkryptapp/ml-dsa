@@ -50,6 +50,37 @@ describe("pinned inventory", () => {
     expect(acvpApplicable.length + acvp.length).toBe(1335);
   });
 
+  test("splits each applicable ACVP cell into 15 deterministic and 15 randomized signings or 3 passing and 12 failing verifications", () => {
+    const cells: Record<string, number> = {};
+    for (const record of inventory.applicable) {
+      if (record.kind !== "acvp-siggen" && record.kind !== "acvp-sigver") {
+        continue;
+      }
+      const { revision, parameterSet } = record.location;
+      const { input } = record;
+      const mode =
+        input.signatureInterface === "external"
+          ? "external pure"
+          : `internal externalMu=${input.externalMu}`;
+      const outcome =
+        record.kind === "acvp-siggen"
+          ? `${record.key.format} deterministic=${record.deterministic}`
+          : `testPassed=${record.testPassed}`;
+      const key = `${record.kind} ${revision} ${parameterSet} ${mode} ${outcome}`;
+      cells[key] = (cells[key] ?? 0) + 1;
+    }
+    const sigGenCells = Object.entries(cells).filter(([key]) => key.startsWith("acvp-siggen"));
+    const sigVerCells = Object.entries(cells).filter(([key]) => key.startsWith("acvp-sigver"));
+
+    // FIPS204: 1 key input; FIPS204-tr1: 2. Three interfaces, three sets, two flags each.
+    expect(sigGenCells).toHaveLength((1 + 2) * 3 * 3 * 2);
+    expect(new Set(sigGenCells.map(([, count]) => count))).toEqual(new Set([15]));
+    expect(sigVerCells).toHaveLength(3 * 3 * 2);
+    for (const [key, count] of sigVerCells) {
+      expect([key, count]).toEqual([key, key.endsWith("testPassed=true") ? 3 : 12]);
+    }
+  });
+
   test("keeps 287 sign_seed and 631 verify cases and excludes only the 220 sign_noseed cases", () => {
     expect(counts.applicableBySuite["Wycheproof sign_seed testvectors_v1"]).toEqual({
       "ML-DSA-44": 86,
