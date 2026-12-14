@@ -96,7 +96,7 @@ export function withExports(
   real: Observed,
   replacements: Readonly<Record<string, WebAssembly.ExportValue>>,
 ): WebAssembly.Exports {
-  return Object.assign(Object.create(null), real.exports, replacements);
+  return { ...real.exports, ...replacements };
 }
 
 /**

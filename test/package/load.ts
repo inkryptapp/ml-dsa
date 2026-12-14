@@ -12,6 +12,28 @@ export const EXPORT_NAMES = {
   "ML-DSA-87": "mlDsa87",
 } as const satisfies Record<ParameterSet, keyof Package>;
 
+const LENGTHS = ["seedBytes", "randomnessBytes", "publicKeyBytes", "signatureBytes"] as const;
+
+/**
+ * Checks the runtime shape of a loaded root module. A computed import has no static type, so
+ * this check is what lets the result carry the type of the package sources.
+ */
+function isPackage(loaded: unknown): loaded is Package {
+  if (typeof loaded !== "object" || loaded === null) {
+    return false;
+  }
+  return Object.values(EXPORT_NAMES).every((name) => {
+    const set: unknown = Reflect.get(loaded, name);
+    return (
+      typeof set === "object" &&
+      set !== null &&
+      "keygen" in set &&
+      typeof set.keygen === "function" &&
+      LENGTHS.every((key) => typeof Reflect.get(set, key) === "number")
+    );
+  });
+}
+
 let instances = 0;
 
 /**
@@ -20,5 +42,9 @@ let instances = 0;
  */
 export async function freshPackage(): Promise<Package> {
   instances += 1;
-  return import(`${inject("entryUrl")}?instance=${instances}`);
+  const loaded: unknown = await import(`${inject("entryUrl")}?instance=${instances}`);
+  if (!isPackage(loaded)) {
+    throw new Error("the installed package does not export the three parameter sets");
+  }
+  return loaded;
 }

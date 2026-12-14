@@ -21,14 +21,32 @@ const root = join(import.meta.dirname, "..", "..");
 const npm = (args: readonly string[], cwd: string): string =>
   execFileSync("npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
 
+/** Reads the tarball file names from what `npm pack --json` prints. */
+function tarballNames(output: string): string[] {
+  const packs: unknown = JSON.parse(output);
+  if (!Array.isArray(packs)) {
+    throw new Error("npm pack did not print a JSON array");
+  }
+  return packs.map((pack: unknown) => {
+    if (
+      typeof pack !== "object" ||
+      pack === null ||
+      !("filename" in pack) ||
+      typeof pack.filename !== "string"
+    ) {
+      throw new Error("npm pack printed an entry without a file name");
+    }
+    return pack.filename;
+  });
+}
+
 export default function setup(project: TestProject) {
   const work = mkdtempSync(join(tmpdir(), "ml-dsa-package-"));
   npm(["run", "--silent", "build"], root);
   // Scripts stay off: `prepare` installs Git hooks and would print into the JSON on stdout.
-  const packs: { filename: string }[] = JSON.parse(
+  const tarballs = tarballNames(
     npm(["pack", "--json", "--ignore-scripts", "--pack-destination", work], root),
-  );
-  const tarballs = packs.map((pack) => join(work, pack.filename));
+  ).map((filename) => join(work, filename));
 
   const consumerDir = join(work, "consumer");
   mkdirSync(consumerDir);

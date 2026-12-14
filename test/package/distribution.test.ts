@@ -21,9 +21,7 @@ describe("installed tarball", () => {
   });
 
   test("has no runtime dependencies and requires Node.js 22 or later", () => {
-    const manifest: Record<string, unknown> = JSON.parse(
-      readFileSync(join(installed, "package.json"), "utf8"),
-    );
+    const manifest: unknown = JSON.parse(readFileSync(join(installed, "package.json"), "utf8"));
 
     expect(manifest).toMatchObject({
       type: "module",
@@ -31,7 +29,7 @@ describe("installed tarball", () => {
       exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } },
     });
     for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
-      expect(manifest[field], field).toBeUndefined();
+      expect(manifest, field).not.toHaveProperty(field);
     }
   });
 
