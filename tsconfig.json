@@ -1,13 +1,14 @@
 {
+  "extends": "@tsconfig/strictest/tsconfig.json",
   "compilerOptions": {
-    "strict": true,
     "target": "ES2022",
     "lib": ["ES2022", "ES2024.ArrayBuffer", "WebWorker"],
     "module": "nodenext",
     "types": ["node"],
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
-    "noEmit": true
+    "noEmit": true,
+    "skipLibCheck": false
   },
   "include": ["src", "test", "scripts"],
   "exclude": ["vendor", "test/vectors", "src/generated"]
