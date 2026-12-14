@@ -43,5 +43,9 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "allowScripts": {
+    "fsevents": false,
+    "simple-git-hooks": false
   }
 }
