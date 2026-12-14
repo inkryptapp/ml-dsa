@@ -91,7 +91,13 @@ function signSeedCase(group: Fields, test: Fields, location: CaseLocation): Vect
  * remaining valid cases need deterministic signing, which is private, from a message or μ.
  */
 function signSeedBoundary(
-  record: { result: "valid" | "invalid"; msg?: Uint8Array; rnd?: Uint8Array; mu?: Uint8Array; sig: Uint8Array },
+  record: {
+    result: "valid" | "invalid";
+    msg: Uint8Array | undefined;
+    rnd: Uint8Array | undefined;
+    mu: Uint8Array | undefined;
+    sig: Uint8Array;
+  },
   test: Fields,
 ): Boundary {
   if (record.result === "invalid") {

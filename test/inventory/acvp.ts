@@ -7,6 +7,7 @@ import {
   Fields,
   type Inventory,
   PARAMETER_SETS,
+  type ParameterSet,
   type ParsedFile,
   type VectorCase,
 } from "./model.ts";
@@ -26,7 +27,8 @@ export interface AcvpSuiteFiles {
 interface Entry {
   readonly group: Fields;
   readonly test: Fields;
-  readonly where: Omit<CaseLocation, "parameterSet"> & { parameterSet?: CaseLocation["parameterSet"] };
+  /** Expected-result groups carry no parameterSet. */
+  readonly where: Omit<CaseLocation, "parameterSet"> & { readonly parameterSet: ParameterSet | undefined };
 }
 
 /**

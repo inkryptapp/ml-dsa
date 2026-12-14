@@ -128,15 +128,20 @@ export interface ParsedFile {
   readonly json: unknown;
 }
 
+/** As much of a case's location as is known where a failure is detected. */
+export type PartialLocation = { readonly file: string } & {
+  readonly [K in keyof CaseLocation]?: CaseLocation[K] | undefined;
+};
+
 /** An inventory failure that names as much of the case's location as is known. */
 export class InventoryError extends Error {
-  constructor(where: Partial<CaseLocation> & { readonly file: string }, detail: string) {
+  constructor(where: PartialLocation, detail: string) {
     super(`${formatLocation(where)}: ${detail}`);
     this.name = "InventoryError";
   }
 }
 
-export function formatLocation(where: Partial<CaseLocation> & { readonly file: string }): string {
+export function formatLocation(where: PartialLocation): string {
   const suite = [where.source, where.suite, where.revision].filter(Boolean).join(" ");
   const parts = [suite, where.parameterSet, where.group, where.caseId === undefined ? undefined : `tcId ${where.caseId}`];
   return [where.file, ...parts.filter(Boolean)].join(", ");
@@ -153,10 +158,10 @@ export function isParameterSet(value: unknown): value is ParameterSet {
 /** Reads typed fields from one JSON object and reports failures at a fixed location. */
 export class Fields {
   readonly #object: Record<string, unknown>;
-  readonly #where: Partial<CaseLocation> & { readonly file: string };
+  readonly #where: PartialLocation;
   readonly #what: string;
 
-  constructor(value: unknown, where: Partial<CaseLocation> & { readonly file: string }, what: string) {
+  constructor(value: unknown, where: PartialLocation, what: string) {
     if (!isObject(value)) {
       throw new InventoryError(where, `${what} must be a JSON object`);
     }
