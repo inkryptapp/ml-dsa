@@ -25,9 +25,9 @@ const env: NodeJS.ProcessEnv = {
   GIT_COMMITTER_NAME: "Fixture",
   GIT_COMMITTER_EMAIL: "fixture@example.invalid",
 };
-delete env.GIT_DIR;
-delete env.GIT_INDEX_FILE;
-delete env.GIT_WORK_TREE;
+delete env["GIT_DIR"];
+delete env["GIT_INDEX_FILE"];
+delete env["GIT_WORK_TREE"];
 
 interface Result {
   status: number | null;
@@ -121,6 +121,16 @@ describe("read-only checks", () => {
       source: "export function identity(x) {\n  return x;\n}\n",
     },
     {
+      violation: "an unchecked indexed access",
+      script: "typecheck",
+      source: "export function first(x: Uint8Array): number {\n  return x[0];\n}\n",
+    },
+    {
+      violation: "an unused parameter",
+      script: "typecheck",
+      source: "export function zero(x: number): number {\n  return 0;\n}\n",
+    },
+    {
       violation: "a library outside ES2022, ES2024.ArrayBuffer and WebWorker",
       script: "typecheck",
       source: 'export const keys = Object.groupBy([1], () => "key");\n',
@@ -137,6 +147,15 @@ describe("read-only checks", () => {
     expect(run(project, "npm", ["run", "check"]).status).not.toBe(0);
     expect(git(project, "status", "--porcelain")).toBe("");
     expect(read(project, "src/index.ts")).toBe(source);
+  });
+
+  it("fail on a type error in a first-party declaration file", () => {
+    const project = createProject({
+      "src/index.ts": cleanSource,
+      "src/types.d.ts": "export declare const key: UndeclaredKey;\n",
+    });
+
+    expect(run(project, "npm", ["run", "typecheck"]).status).not.toBe(0);
   });
 
   it("accept a type assertion carrying a justified exception", () => {
