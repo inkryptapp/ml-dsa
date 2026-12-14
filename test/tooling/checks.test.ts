@@ -242,3 +242,29 @@ describe("pre-commit hook", () => {
     expect(git(project, "show", "HEAD:test/vectors/acvp/vectors.json")).toBe(vectors);
   });
 });
+
+describe("pull request title check", () => {
+  function checkTitle(title: string): Result {
+    return run(repoRoot, "npm", ["run", "--silent", "check:pr-title"], title);
+  }
+
+  it.each([
+    "feat: add ML-DSA-87 verification",
+    "fix(wasm): reject unresolved symbols",
+    "build!: require Node.js 22",
+  ])("accepts %j", (title) => {
+    const result = checkTitle(title);
+
+    expect(result.status, result.output).toBe(0);
+  });
+
+  it.each([
+    "Add ML-DSA-87 verification",
+    "feat add ML-DSA-87 verification",
+    "feature: add ML-DSA-87 verification",
+    "feat: ",
+    "feat: Add ML-DSA-87 verification.",
+  ])("rejects %j", (title) => {
+    expect(checkTitle(title).status).not.toBe(0);
+  });
+});

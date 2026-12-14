@@ -13,9 +13,12 @@
     "typecheck": "tsc --project tsconfig.json",
     "check": "npm run lint && npm run format:check && npm run typecheck",
     "test": "vitest run",
-    "prepare": "simple-git-hooks"
+    "prepare": "simple-git-hooks",
+    "check:pr-title": "commitlint"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@types/node": "22.20.8",
     "lint-staged": "17.7.0",
     "oxfmt": "0.82.0",
@@ -31,6 +34,11 @@
     "*": [
       "oxlint --fix --no-error-on-unmatched-pattern",
       "oxfmt --no-error-on-unmatched-pattern"
+    ]
+  },
+  "commitlint": {
+    "extends": [
+      "@commitlint/config-conventional"
     ]
   },
   "engines": {
