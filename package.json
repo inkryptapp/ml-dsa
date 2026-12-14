@@ -1,0 +1,20 @@
+{
+  "name": "ml-dsa",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/inkryptapp/ml-dsa.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "build:wasm": "node scripts/wasm/main.ts build",
+    "verify:wasm": "node scripts/wasm/main.ts verify"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}
