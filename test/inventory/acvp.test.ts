@@ -324,6 +324,17 @@ describe("failures name the pinned file, suite, revision, set, group and case", 
     );
   });
 
+  test("a duplicate expected result names the prompt's parameter set", () => {
+    const files = suite("sigGen", "FIPS204-tr1", [pureSeed()]);
+    const twice = suite("sigGen", "FIPS204-tr1", [
+      { ...pureSeed(), tests: [...pureSeed().tests, ...pureSeed().tests] },
+    ]);
+
+    expect(() => inventoryAcvpSuite({ ...files, expected: twice.expected })).toThrow(
+      `${DIR}/ML-DSA-sigGen-FIPS204-tr1/expectedResults.json, ACVP ML-DSA sigGen FIPS204-tr1, ML-DSA-65, tgId 1, tcId 1: duplicate record`,
+    );
+  });
+
   test("a duplicate tcId", () => {
     const files = suite("sigGen", "FIPS204-tr1", [
       { ...pureSeed(), tests: [...pureSeed().tests, ...pureSeed().tests] },

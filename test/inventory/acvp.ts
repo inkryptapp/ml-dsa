@@ -25,8 +25,6 @@ export interface AcvpSuiteFiles {
 
 /** One test case of one file, keyed by algorithm, mode, revision, vsId, tgId and tcId. */
 interface Entry {
-  readonly groupJson: unknown;
-  readonly testJson: unknown;
   readonly group: Fields;
   readonly test: Fields;
   /** Expected-result groups carry no parameterSet. */
@@ -41,16 +39,20 @@ interface Entry {
  * prompt's inputs are kept and the projection must agree with them.
  */
 export function inventoryAcvpSuite(files: AcvpSuiteFiles): Inventory {
-  const prompts = readEntries(files.prompt, "prompt");
-  const expected = readEntries(files.expected, "expected");
+  const prompts = readEntries(files.prompt);
+  // Expected-result groups carry no parameterSet; take it from the prompt group with the same
+  // tgId so that every diagnostic can name the set.
+  const promptSets = new Map(
+    [...prompts.entries.values()].map((entry) => [entry.where.group, entry.where.parameterSet]),
+  );
+  const expected = readEntries(files.expected, promptSets);
   const mode = prompts.mode;
   if (mode === "sigGen" && files.projection === undefined) {
     throw new Error(
       `${files.prompt.path}: sigGen needs internalProjection.json for verification keys`,
     );
   }
-  const projections =
-    files.projection === undefined ? undefined : readEntries(files.projection, "projection");
+  const projections = files.projection === undefined ? undefined : readEntries(files.projection);
 
   const applicable: VectorCase[] = [];
   const excluded: ExcludedCase[] = [];
@@ -59,10 +61,7 @@ export function inventoryAcvpSuite(files: AcvpSuiteFiles): Inventory {
       ...prompt.where,
       parameterSet: prompt.group.oneOf("parameterSet", PARAMETER_SETS),
     };
-    const answer = withParameterSet(
-      take(expected.entries, key, prompt, files.expected.path),
-      location.parameterSet,
-    );
+    const answer = take(expected.entries, key, prompt, files.expected.path);
     const projection = projections && take(projections.entries, key, prompt, projections.path);
     const record = classify(mode, prompt, answer, projection, location);
     if ("reason" in record) {
@@ -89,22 +88,15 @@ function take(entries: Map<string, Entry>, key: string, prompt: Entry, path: str
   return entry;
 }
 
-/** Rebuilds a matched expected-result entry so its diagnostics name the prompt's set. */
-function withParameterSet(entry: Entry, parameterSet: ParameterSet): Entry {
-  const where = { ...entry.where, parameterSet };
-  return {
-    ...entry,
-    where,
-    group: new Fields(entry.groupJson, { ...where, caseId: undefined }, "test group"),
-    test: new Fields(entry.testJson, where, "test"),
-  };
-}
-
 function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-function readEntries(file: ParsedFile, role: "prompt" | "expected" | "projection") {
+/** Reads one file's cases. `setsByGroup` supplies the parameter set for groups without one. */
+function readEntries(
+  file: ParsedFile,
+  setsByGroup?: ReadonlyMap<string, ParameterSet | undefined>,
+) {
   const top = new Fields(file.json, { source: "ACVP", file: file.path }, "file");
   top.expectKeys(["vsId", "algorithm", "mode", "revision", "isSample", "testGroups"]);
   top.oneOf("algorithm", ["ML-DSA"]);
@@ -124,7 +116,9 @@ function readEntries(file: ParsedFile, role: "prompt" | "expected" | "projection
     const groupWhere = { ...suiteWhere, group: `tgId ${tgId}` };
     const probe = new Fields(groupJson, groupWhere, "test group");
     const parameterSet =
-      role === "expected" ? undefined : probe.oneOf("parameterSet", PARAMETER_SETS);
+      setsByGroup === undefined
+        ? probe.oneOf("parameterSet", PARAMETER_SETS)
+        : setsByGroup.get(groupWhere.group);
     const group = new Fields(groupJson, { ...groupWhere, parameterSet }, "test group");
     for (const testJson of group.array("tests")) {
       const caseId = new Fields(testJson, { ...groupWhere, parameterSet }, "test").integer("tcId");
@@ -134,7 +128,7 @@ function readEntries(file: ParsedFile, role: "prompt" | "expected" | "projection
       if (entries.has(key)) {
         test.fail("duplicate record");
       }
-      entries.set(key, { groupJson, testJson, group, test, where });
+      entries.set(key, { group, test, where });
     }
   }
   return { path: file.path, mode, revision, entries };
