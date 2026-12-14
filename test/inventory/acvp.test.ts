@@ -373,6 +373,29 @@ describe("failures name the pinned file, suite, revision, set, group and case", 
     );
   });
 
+  test("an expected result takes its set from the matching prompt case when tgIds repeat", () => {
+    const group = (parameterSet: string, tcId: number) => ({
+      prompt: { testType: "AFT", parameterSet, ...PURE },
+      tests: [
+        {
+          prompt: { tcId, ...PK, ...PURE_INPUT, ...SIG },
+          expected: { testPassed: tcId === 2 ? "yes" : true },
+        },
+      ],
+    });
+    const files = suite("sigVer", "FIPS204", [group("ML-DSA-44", 2), group("ML-DSA-87", 3)]);
+    // Give both groups the same tgId in every file.
+    for (const file of [files.prompt, files.expected]) {
+      for (const g of file.json.testGroups) {
+        g.tgId = 1;
+      }
+    }
+
+    expect(() => inventoryAcvpSuite({ prompt: files.prompt, expected: files.expected })).toThrow(
+      `${DIR}/ML-DSA-sigVer-FIPS204/expectedResults.json, ACVP ML-DSA sigVer FIPS204, ML-DSA-44, tgId 1, tcId 2: test field "testPassed" must be a boolean`,
+    );
+  });
+
   test("a sigGen suite without its projection", () => {
     const files = suite("sigGen", "FIPS204-tr1", [pureSeed()]);
 
