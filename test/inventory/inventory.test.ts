@@ -69,16 +69,29 @@ describe("pinned inventory", () => {
       const key = `${record.kind} ${revision} ${parameterSet} ${mode} ${outcome}`;
       cells[key] = (cells[key] ?? 0) + 1;
     }
-    const sigGenCells = Object.entries(cells).filter(([key]) => key.startsWith("acvp-siggen"));
-    const sigVerCells = Object.entries(cells).filter(([key]) => key.startsWith("acvp-sigver"));
-
-    // FIPS204: 1 key input; FIPS204-tr1: 2. Three interfaces, three sets, two flags each.
-    expect(sigGenCells).toHaveLength((1 + 2) * 3 * 3 * 2);
-    expect(new Set(sigGenCells.map(([, count]) => count))).toEqual(new Set([15]));
-    expect(sigVerCells).toHaveLength(3 * 3 * 2);
-    for (const [key, count] of sigVerCells) {
-      expect([key, count]).toEqual([key, key.endsWith("testPassed=true") ? 3 : 12]);
+    // The applicable cells of spec #21: sigGen FIPS204 signs with `sk`, FIPS204-tr1 with a seed
+    // or `sk`; sigVer has one cell per interface. Each cell covers all three sets.
+    const expected: Record<string, number> = {};
+    const modes = ["external pure", "internal externalMu=false", "internal externalMu=true"];
+    for (const set of ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]) {
+      for (const mode of modes) {
+        for (const deterministic of [true, false]) {
+          for (const [revision, key] of [
+            ["FIPS204", "expanded"],
+            ["FIPS204-tr1", "seed"],
+            ["FIPS204-tr1", "expanded"],
+          ]) {
+            expected[
+              `acvp-siggen ${revision} ${set} ${mode} ${key} deterministic=${deterministic}`
+            ] = 15;
+          }
+        }
+        expected[`acvp-sigver FIPS204 ${set} ${mode} testPassed=true`] = 3;
+        expected[`acvp-sigver FIPS204 ${set} ${mode} testPassed=false`] = 12;
+      }
     }
+
+    expect(cells).toEqual(expected);
   });
 
   test("keeps 287 sign_seed and 631 verify cases and excludes only the 220 sign_noseed cases", () => {
