@@ -168,3 +168,77 @@ describe("read-only checks", () => {
     expect(read(project, "test/vectors/acvp/vectors.json")).toBe(unformatted);
   });
 });
+
+describe("pre-commit hook", () => {
+  function createHookedProject(files: Record<string, string>): string {
+    const project = createProject(files);
+    const install = run(project, "npx", ["simple-git-hooks"]);
+    expect(install.status, install.output).toBe(0);
+    return project;
+  }
+
+  it("commits safely fixed staged files and keeps unstaged edits", () => {
+    const project = createHookedProject({ "src/index.ts": "export {};\n" });
+    const staged = `export function byteLength(bytes: Uint8Array): number {
+  if (bytes.byteLength === 0) return 0
+  return bytes.byteLength;
+}
+`;
+    write(project, { "src/index.ts": staged });
+    git(project, "add", "src/index.ts");
+    write(project, { "src/index.ts": `${staged}\nexport const draft = 1;\n` });
+
+    git(project, "commit", "--quiet", "--message=fix: return early");
+
+    const fixed = `export function byteLength(bytes: Uint8Array): number {
+  if (bytes.byteLength === 0) {
+    return 0;
+  }
+  return bytes.byteLength;
+}
+`;
+    expect(git(project, "show", "HEAD:src/index.ts")).toBe(fixed);
+    expect(read(project, "src/index.ts")).toBe(`${fixed}\nexport const draft = 1;\n`);
+  });
+
+  it("leaves files without staged changes untouched", () => {
+    const project = createHookedProject({
+      "src/index.ts": cleanSource,
+      "src/other.ts": cleanSource,
+    });
+    const unstaged = "export const draft   =   1\n";
+    write(project, { "src/other.ts": unstaged });
+    write(project, { "src/index.ts": `${cleanSource}export const ready = 1;\n` });
+    git(project, "add", "src/index.ts");
+
+    git(project, "commit", "--quiet", "--message=feat: add ready");
+
+    expect(read(project, "src/other.ts")).toBe(unstaged);
+    expect(git(project, "status", "--porcelain")).toBe(" M src/other.ts\n");
+  });
+
+  it("rejects a commit with a violation that has no safe fix", () => {
+    const project = createHookedProject({ "src/index.ts": cleanSource });
+    const head = git(project, "rev-parse", "HEAD");
+    const source = "export function parse(x: any): number {\n  return x;\n}\n";
+    write(project, { "src/index.ts": source });
+    git(project, "add", "src/index.ts");
+
+    const commit = run(project, "git", ["commit", "--quiet", "--message=feat: parse"]);
+
+    expect(commit.status).not.toBe(0);
+    expect(git(project, "rev-parse", "HEAD")).toBe(head);
+    expect(read(project, "src/index.ts")).toBe(source);
+  });
+
+  it("commits pinned vector fixtures byte for byte", () => {
+    const project = createHookedProject({ "src/index.ts": cleanSource });
+    const vectors = '{"tcId":1,   "msg":"00"}';
+    write(project, { "test/vectors/acvp/vectors.json": vectors });
+    git(project, "add", "test/vectors/acvp/vectors.json");
+
+    git(project, "commit", "--quiet", "--message=test: pin vectors");
+
+    expect(git(project, "show", "HEAD:test/vectors/acvp/vectors.json")).toBe(vectors);
+  });
+});

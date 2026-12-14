@@ -12,14 +12,26 @@
     "format:check": "oxfmt --check",
     "typecheck": "tsc --project tsconfig.json",
     "check": "npm run lint && npm run format:check && npm run typecheck",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepare": "simple-git-hooks"
   },
   "devDependencies": {
     "@types/node": "22.20.8",
+    "lint-staged": "17.7.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
+    "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx --no lint-staged"
+  },
+  "lint-staged": {
+    "*": [
+      "oxlint --fix --no-error-on-unmatched-pattern",
+      "oxfmt --no-error-on-unmatched-pattern"
+    ]
   },
   "engines": {
     "node": ">=22"
