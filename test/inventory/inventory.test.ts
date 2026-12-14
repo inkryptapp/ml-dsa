@@ -57,6 +57,21 @@ describe("pinned inventory", () => {
       "ML-DSA-87": 96,
     });
     expect(sum(counts.applicableBySuite["Wycheproof verify testvectors_v1"])).toBe(631);
+    const verifyResults: Record<string, number> = {};
+    for (const record of inventory.applicable) {
+      if (record.kind === "wycheproof-verify") {
+        const key = `${record.location.parameterSet} ${record.result}`;
+        verifyResults[key] = (verifyResults[key] ?? 0) + 1;
+      }
+    }
+    expect(verifyResults).toEqual({
+      "ML-DSA-44 valid": 77,
+      "ML-DSA-44 invalid": 103,
+      "ML-DSA-65 valid": 79,
+      "ML-DSA-65 invalid": 131,
+      "ML-DSA-87 valid": 71,
+      "ML-DSA-87 invalid": 170,
+    });
     const wycheproof = inventory.excluded.filter((c) => c.location.source === "Wycheproof");
     expect(wycheproof).toHaveLength(220);
     expect(new Set(wycheproof.map((c) => `${c.location.suite} ${c.reason}`))).toEqual(
@@ -73,7 +88,8 @@ describe("pinned inventory", () => {
     for (const [set, rndId] of [["ML-DSA-44", 90], ["ML-DSA-65", 109], ["ML-DSA-87", 100]] as const) {
       expect(find(set, "sign_seed", rndId)).toMatchObject({ boundary: "public", result: "valid" });
       expect(find(set, "sign_seed", 5)).toMatchObject({ boundary: "public", result: "invalid" });
-      expect(find(set, "sign_seed", 5)?.ctx).toHaveLength(256);
+      const longContext = find(set, "sign_seed", 5);
+      expect(longContext?.kind === "wycheproof-sign-seed" && longContext.ctx?.length).toBe(256);
     }
     expect(find("ML-DSA-87", "verify", 240)).toMatchObject({ result: "valid", flags: ["MissingReduction"] });
     expect(find("ML-DSA-87", "verify", 241)).toMatchObject({ result: "invalid", flags: ["MissingReduction"] });
