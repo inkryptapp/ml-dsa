@@ -1,0 +1,2 @@
+# Pinned upstream vectors must stay byte-for-byte identical.
+test/vectors/** -text -diff linguist-vendored
