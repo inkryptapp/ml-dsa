@@ -9,7 +9,11 @@ export const IMAGE =
   "ghcr.io/webassembly/wasi-sdk@sha256:2165dc2bd1b000d7dedd8b908ae929fb14227455ef637c070037bdf51c81804f";
 export const PLATFORM = "linux/amd64";
 // Substrings required in `clang --version`, `wasm-ld --version` and the SDK's VERSION file.
-export const TOOL_VERSIONS = ["clang version 23.1.6-wasi-sdk", "LLD 23.1.6", "llvm-version: 23.1.6"];
+export const TOOL_VERSIONS = [
+  "clang version 23.1.6-wasi-sdk",
+  "LLD 23.1.6",
+  "llvm-version: 23.1.6",
+];
 export const REFERENCE_PATH = "src/generated/mldsa-wasm.ts";
 
 export const PAGE_BYTES = 65_536;
@@ -22,13 +26,15 @@ export const WORKSPACE_BYTES = 1_061_039;
 
 const EXPORTS = [
   ...["44", "65", "87"].flatMap((level) =>
-    ["keypair_internal", "signature_internal", "verify_internal"].map((fn) => `function mldsa${level}_${fn}`),
+    ["keypair_internal", "signature_internal", "verify_internal"].map(
+      (fn) => `function mldsa${level}_${fn}`,
+    ),
   ),
   "memory memory",
   "global __stack_low",
   "global __stack_high",
   "global __heap_base",
-].toSorted();
+].sort();
 
 export interface Layout {
   sha256: string;
@@ -43,7 +49,7 @@ export interface Layout {
 export const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 /** Instantiates the module without imports and checks its exports and memory layout. */
-export function checkModule(bytes: Uint8Array): Layout {
+export function checkModule(bytes: Uint8Array<ArrayBuffer>): Layout {
   const problems: string[] = [];
   const check = (ok: boolean, message: string) => {
     if (!ok) {
@@ -56,18 +62,34 @@ export function checkModule(bytes: Uint8Array): Layout {
   }
   const module = new WebAssembly.Module(bytes);
   const imports = WebAssembly.Module.imports(module);
-  check(imports.length === 0, `module has imports: ${imports.map((i) => `${i.module}.${i.name}`).join(", ")}`);
+  check(
+    imports.length === 0,
+    `module has imports: ${imports.map((i) => `${i.module}.${i.name}`).join(", ")}`,
+  );
   const exports = WebAssembly.Module.exports(module)
     .map((e) => `${e.kind} ${e.name}`)
-    .toSorted();
-  check(exports.join() === EXPORTS.join(), `exports are [${exports.join(", ")}], expected [${EXPORTS.join(", ")}]`);
+    .sort();
+  check(
+    exports.join() === EXPORTS.join(),
+    `exports are [${exports.join(", ")}], expected [${EXPORTS.join(", ")}]`,
+  );
   if (problems.length > 0) {
     throw new Error(problems.join("\n"));
   }
 
   const instance = new WebAssembly.Instance(module, {}).exports;
-  const memory = instance.memory as WebAssembly.Memory;
-  const global = (name: string) => (instance[name] as WebAssembly.Global).value as number;
+  const { memory } = instance;
+  if (!(memory instanceof WebAssembly.Memory)) {
+    throw new Error("memory export is not a memory");
+  }
+  const global = (name: string): number => {
+    const exported = instance[name];
+    const value: unknown = exported instanceof WebAssembly.Global ? exported.value : undefined;
+    if (typeof value !== "number") {
+      throw new Error(`${name} export is not a numeric global`);
+    }
+    return value;
+  };
   const stackLow = global("__stack_low");
   const stackHigh = global("__stack_high");
   const heapBase = global("__heap_base");
@@ -76,7 +98,10 @@ export function checkModule(bytes: Uint8Array): Layout {
   const workspaceEnd = workspaceStart + WORKSPACE_BYTES;
 
   check(memory.buffer instanceof ArrayBuffer, "memory is shared");
-  check(memoryBytes === MEMORY_PAGES * PAGE_BYTES, `memory is ${memoryBytes} bytes, expected ${MEMORY_PAGES} pages`);
+  check(
+    memoryBytes === MEMORY_PAGES * PAGE_BYTES,
+    `memory is ${memoryBytes} bytes, expected ${MEMORY_PAGES} pages`,
+  );
   let grew = true;
   try {
     memory.grow(1);
@@ -85,16 +110,33 @@ export function checkModule(bytes: Uint8Array): Layout {
   }
   check(!grew, "memory can grow");
   check(stackLow % 16 === 0, `__stack_low ${stackLow} is not 16-byte aligned`);
-  check(stackHigh - stackLow === STACK_SIZE, `stack is ${stackHigh - stackLow} bytes, expected ${STACK_SIZE}`);
+  check(
+    stackHigh - stackLow === STACK_SIZE,
+    `stack is ${stackHigh - stackLow} bytes, expected ${STACK_SIZE}`,
+  );
   check(stackHigh <= heapBase, `__stack_high ${stackHigh} is above __heap_base ${heapBase}`);
-  check(workspaceEnd <= memoryBytes, `workspace ends at ${workspaceEnd}, beyond memory (${memoryBytes} bytes)`);
+  check(
+    workspaceEnd <= memoryBytes,
+    `workspace ends at ${workspaceEnd}, beyond memory (${memoryBytes} bytes)`,
+  );
   const pages = Math.ceil(workspaceEnd / PAGE_BYTES);
-  check(pages === MEMORY_PAGES, `workspace ends at ${workspaceEnd}, which needs ${pages} pages, not ${MEMORY_PAGES}`);
+  check(
+    pages === MEMORY_PAGES,
+    `workspace ends at ${workspaceEnd}, which needs ${pages} pages, not ${MEMORY_PAGES}`,
+  );
   if (problems.length > 0) {
     throw new Error(problems.join("\n"));
   }
 
-  return { sha256: sha256(bytes), pages, stackLow, stackHigh, heapBase, workspaceStart, workspaceEnd };
+  return {
+    sha256: sha256(bytes),
+    pages,
+    stackLow,
+    stackHigh,
+    heapBase,
+    workspaceStart,
+    workspaceEnd,
+  };
 }
 
 /** Fails unless the rebuilt module and the committed reference are byte-identical. */

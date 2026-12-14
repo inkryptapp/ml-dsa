@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 
 import { mldsaWasmBase64 } from "../src/generated/mldsa-wasm.ts";
 
@@ -10,6 +10,11 @@ const WORKSPACE_BYTES = 1_061_039;
 const bytes = Buffer.from(mldsaWasmBase64, "base64");
 const module = new WebAssembly.Module(bytes);
 const instantiate = () => new WebAssembly.Instance(module, {}).exports;
+const memoryOf = (exports: WebAssembly.Exports) => {
+  const { memory } = exports;
+  assert(memory instanceof WebAssembly.Memory, "memory export is not a memory");
+  return memory;
+};
 
 describe("committed WebAssembly module", () => {
   test("validates and needs no imports", () => {
@@ -21,7 +26,7 @@ describe("committed WebAssembly module", () => {
     const exports = WebAssembly.Module.exports(module);
     const fn = (name: string) => ({ name, kind: "function" });
     const global = (name: string) => ({ name, kind: "global" });
-    expect(exports.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual(
+    expect(exports.sort((a, b) => a.name.localeCompare(b.name))).toEqual(
       [
         fn("mldsa44_keypair_internal"),
         fn("mldsa44_signature_internal"),
@@ -36,12 +41,12 @@ describe("committed WebAssembly module", () => {
         global("__stack_low"),
         global("__stack_high"),
         global("__heap_base"),
-      ].toSorted((a, b) => a.name.localeCompare(b.name)),
+      ].sort((a, b) => a.name.localeCompare(b.name)),
     );
   });
 
   test("has fixed, unshared memory of 21 pages", () => {
-    const { memory } = instantiate() as { memory: WebAssembly.Memory };
+    const memory = memoryOf(instantiate());
     expect(memory.buffer).toBeInstanceOf(ArrayBuffer);
     expect(memory.buffer.byteLength).toBe(21 * PAGE);
     expect(() => memory.grow(1)).toThrow(RangeError);
@@ -50,11 +55,16 @@ describe("committed WebAssembly module", () => {
 
   test("places a 256 KiB stack first, then static data, then the workspace", () => {
     const exports = instantiate();
-    const value = (name: string) => (exports[name] as WebAssembly.Global).value as number;
+    const value = (name: string) => {
+      const exported = exports[name];
+      const global: unknown = exported instanceof WebAssembly.Global ? exported.value : undefined;
+      assert(typeof global === "number", `${name} export is not a numeric global`);
+      return global;
+    };
     const stackLow = value("__stack_low");
     const stackHigh = value("__stack_high");
     const heapBase = value("__heap_base");
-    const memoryBytes = (exports.memory as WebAssembly.Memory).buffer.byteLength;
+    const memoryBytes = memoryOf(exports).buffer.byteLength;
 
     expect(stackLow % 16).toBe(0);
     expect(stackHigh - stackLow).toBe(262_144);

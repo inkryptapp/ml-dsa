@@ -13,15 +13,15 @@ file.
 
 ## Current build
 
-| Item | Value |
-| --- | --- |
-| Module SHA-256 | `ec782fa2475020a3c35eae4669ab58f40416f3864b5468f12072883f33203238` |
-| Module size | 79,912 bytes |
-| Upstream | mldsa-native v2.1.0, commit [`c9999d77599a9f0f0281ad745ad59a83f177b22c`](https://github.com/pq-code-package/mldsa-native/tree/c9999d77599a9f0f0281ad745ad59a83f177b22c), submodule `vendor/mldsa-native` |
-| Image | `ghcr.io/webassembly/wasi-sdk@sha256:2165dc2bd1b000d7dedd8b908ae929fb14227455ef637c070037bdf51c81804f` (linux/amd64 manifest of [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35)) |
-| Clang | `clang version 23.1.6-wasi-sdk (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)` |
-| wasm-ld | `LLD 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)` |
-| SDK `VERSION` file | `35.0+m`, `wasi-libc: 1b72a152edb3`, `llvm: 5b10d2d74929`, `llvm-version: 23.1.6`, `config: cd0673eeb91c` |
+| Item               | Value                                                                                                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module SHA-256     | `ec782fa2475020a3c35eae4669ab58f40416f3864b5468f12072883f33203238`                                                                                                                                               |
+| Module size        | 79,912 bytes                                                                                                                                                                                                     |
+| Upstream           | mldsa-native v2.1.0, commit [`c9999d77599a9f0f0281ad745ad59a83f177b22c`](https://github.com/pq-code-package/mldsa-native/tree/c9999d77599a9f0f0281ad745ad59a83f177b22c), submodule `vendor/mldsa-native`         |
+| Image              | `ghcr.io/webassembly/wasi-sdk@sha256:2165dc2bd1b000d7dedd8b908ae929fb14227455ef637c070037bdf51c81804f` (linux/amd64 manifest of [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35)) |
+| Clang              | `clang version 23.1.6-wasi-sdk (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)`                                                                                                  |
+| wasm-ld            | `LLD 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)`                                                                                                                     |
+| SDK `VERSION` file | `35.0+m`, `wasi-libc: 1b72a152edb3`, `llvm: 5b10d2d74929`, `llvm-version: 23.1.6`, `config: cd0673eeb91c`                                                                                                        |
 
 ## Prerequisites
 
@@ -39,11 +39,11 @@ file.
 
 ## Commands
 
-| Command | Effect |
-| --- | --- |
+| Command               | Effect                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `npm run verify:wasm` | Rebuilds the module and fails unless it is byte-identical to the committed reference. Never writes the reference. |
-| `npm run build:wasm` | Rebuilds the module and rewrites `src/generated/mldsa-wasm.ts`. |
-| `npm test` | Checks the committed module (imports, exports, memory layout) without Docker. |
+| `npm run build:wasm`  | Rebuilds the module and rewrites `src/generated/mldsa-wasm.ts`.                                                   |
+| `npm test`            | Checks the committed module (imports, exports, memory layout) without Docker.                                     |
 
 Both rebuild commands run `scripts/wasm/main.ts`, which:
 
@@ -88,11 +88,11 @@ Flags for every object:
 
 Per object:
 
-| Object | Defines |
-| --- | --- |
+| Object      | Defines                                                             |
+| ----------- | ------------------------------------------------------------------- |
 | `mldsa44.o` | `-DMLD_CONFIG_PARAMETER_SET=44 -DMLD_CONFIG_MULTILEVEL_WITH_SHARED` |
-| `mldsa65.o` | `-DMLD_CONFIG_PARAMETER_SET=65 -DMLD_CONFIG_MULTILEVEL_NO_SHARED` |
-| `mldsa87.o` | `-DMLD_CONFIG_PARAMETER_SET=87 -DMLD_CONFIG_MULTILEVEL_NO_SHARED` |
+| `mldsa65.o` | `-DMLD_CONFIG_PARAMETER_SET=65 -DMLD_CONFIG_MULTILEVEL_NO_SHARED`   |
+| `mldsa87.o` | `-DMLD_CONFIG_PARAMETER_SET=87 -DMLD_CONFIG_MULTILEVEL_NO_SHARED`   |
 
 Link:
 
@@ -144,12 +144,12 @@ Observations from the initial build:
 
 ## Memory layout
 
-| Region | Start | Exclusive end | Bytes |
-| --- | ---: | ---: | ---: |
-| Stack (`__stack_low` to `__stack_high`) | 0 | 262,144 | 262,144 |
-| Static data | 262,144 | 263,376 (`__heap_base`) | 1,232 |
-| Workspace | 263,376 | 1,324,415 | 1,061,039 |
-| Unused | 1,324,415 | 1,376,256 | 51,841 |
+| Region                                  |     Start |           Exclusive end |     Bytes |
+| --------------------------------------- | --------: | ----------------------: | --------: |
+| Stack (`__stack_low` to `__stack_high`) |         0 |                 262,144 |   262,144 |
+| Static data                             |   262,144 | 263,376 (`__heap_base`) |     1,232 |
+| Workspace                               |   263,376 |               1,324,415 | 1,061,039 |
+| Unused                                  | 1,324,415 |               1,376,256 |    51,841 |
 
 `__heap_base` is already 16-byte aligned, so the workspace has no leading
 padding. Total memory is 21 pages (1,376,256 bytes), derived from the
@@ -168,10 +168,10 @@ used 300 random seeds per set, messages of 0 to 2,977 bytes, empty and
 signatures.
 
 | Set | `keypair_internal` | `signature_internal` | `verify_internal` (accept and reject) |
-| --- | ---: | ---: | ---: |
-| 44 | 27,232 | 48,608 | 28,960 |
-| 65 | 42,592 | 72,160 | 44,608 |
-| 87 | 71,008 | 111,104 | 73,280 |
+| --- | -----------------: | -------------------: | ------------------------------------: |
+| 44  |             27,232 |               48,608 |                                28,960 |
+| 65  |             42,592 |               72,160 |                                44,608 |
+| 87  |             71,008 |              111,104 |                                73,280 |
 
 These values equal the static `llvm-objdump` estimates for the earlier core
 probe ([#10](https://github.com/inkryptapp/ml-dsa/issues/10#issuecomment-7685308550)).

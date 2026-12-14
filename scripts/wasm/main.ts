@@ -5,11 +5,10 @@
 //
 // Both require the submodule at the pinned commit and clean build inputs.
 // Set DOCKER to choose the container CLI (default: docker, else podman).
-import { spawnSync, type SpawnSyncOptions } from "node:child_process";
+import { spawnSync, type SpawnSyncOptionsWithBufferEncoding } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import {
   IMAGE,
@@ -28,7 +27,11 @@ import {
 const root = resolve(import.meta.dirname, "../..");
 const BUILD_INPUTS = [".gitmodules", UPSTREAM_PATH, "scripts/wasm"];
 
-function run(command: string, args: string[], options: SpawnSyncOptions = {}): Buffer {
+function run(
+  command: string,
+  args: string[],
+  options: SpawnSyncOptionsWithBufferEncoding = {},
+): Buffer<ArrayBuffer> {
   const result = spawnSync(command, args, {
     cwd: root,
     maxBuffer: 256 * 1024 * 1024,
@@ -41,7 +44,7 @@ function run(command: string, args: string[], options: SpawnSyncOptions = {}): B
   if (result.status !== 0) {
     throw new Error(`${command} ${args[0]} exited with status ${result.status}`);
   }
-  return result.stdout as Buffer;
+  return result.stdout;
 }
 
 const text = (command: string, args: string[]) => run(command, args).toString("utf8").trimEnd();
@@ -54,7 +57,13 @@ function checkInputs(): void {
         "Run: git submodule update --init vendor/mldsa-native",
     );
   }
-  const dirty = text("git", ["status", "--porcelain", "--untracked-files=all", "--", ...BUILD_INPUTS]);
+  const dirty = text("git", [
+    "status",
+    "--porcelain",
+    "--untracked-files=all",
+    "--",
+    ...BUILD_INPUTS,
+  ]);
   if (dirty !== "") {
     throw new Error(`build inputs have local changes:\n${dirty}`);
   }
@@ -69,7 +78,13 @@ function containerCli(): string {
 
 function prepareImage(docker: string): void {
   run(docker, ["pull", "--platform", PLATFORM, IMAGE], { stdio: ["ignore", "inherit", "inherit"] });
-  const platform = text(docker, ["image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", IMAGE]);
+  const platform = text(docker, [
+    "image",
+    "inspect",
+    "--format",
+    "{{.Os}}/{{.Architecture}}",
+    IMAGE,
+  ]);
   if (platform !== PLATFORM) {
     throw new Error(`${IMAGE} is ${platform}, expected ${PLATFORM}`);
   }
@@ -92,8 +107,16 @@ function prepareImage(docker: string): void {
   console.error(versions);
 }
 
-function buildModule(docker: string): Uint8Array {
-  const source = run("git", ["-C", UPSTREAM_PATH, "archive", "--format=tar", UPSTREAM_COMMIT, "--", "mldsa"]);
+function buildModule(docker: string): Uint8Array<ArrayBuffer> {
+  const source = run("git", [
+    "-C",
+    UPSTREAM_PATH,
+    "archive",
+    "--format=tar",
+    UPSTREAM_COMMIT,
+    "--",
+    "mldsa",
+  ]);
   const script = readFileSync(join(root, "scripts/wasm/build.sh"), "utf8");
   console.error(`Building in ${IMAGE} (${PLATFORM})`);
   return run(
@@ -132,7 +155,7 @@ const reference =
     ? {
         text: readFileSync(referencePath, "utf8"),
         bytes: Buffer.from(
-          ((await import(pathToFileURL(referencePath).href)) as { mldsaWasmBase64: string }).mldsaWasmBase64,
+          (await import("../../src/generated/mldsa-wasm.ts")).mldsaWasmBase64,
           "base64",
         ),
       }

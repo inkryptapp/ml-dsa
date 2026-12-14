@@ -25,7 +25,10 @@ describe("verify:wasm comparison", () => {
   });
 
   test("the committed file is exactly what regeneration writes", () => {
-    const committed = readFileSync(new URL("../src/generated/mldsa-wasm.ts", import.meta.url), "utf8");
+    const committed = readFileSync(
+      new URL("../src/generated/mldsa-wasm.ts", import.meta.url),
+      "utf8",
+    );
     expect(committed).toBe(renderReference(reference));
   });
 
