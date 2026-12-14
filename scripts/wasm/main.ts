@@ -19,9 +19,9 @@ import {
   TOOL_VERSIONS,
   UPSTREAM_COMMIT,
   UPSTREAM_PATH,
-  assertSameBytes,
   checkModule,
   renderReference,
+  verifyReference,
 } from "./module.ts";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -150,16 +150,6 @@ if (command !== "build" && command !== "verify") {
 }
 
 const referencePath = join(root, REFERENCE_PATH);
-const reference =
-  command === "verify"
-    ? {
-        text: readFileSync(referencePath, "utf8"),
-        bytes: Buffer.from(
-          (await import("../../src/generated/mldsa-wasm.ts")).mldsaWasmBase64,
-          "base64",
-        ),
-      }
-    : undefined;
 
 checkInputs();
 const docker = containerCli();
@@ -171,14 +161,11 @@ console.error(`Rebuilt module: ${output}`);
 const layout = checkModule(bytes);
 console.log(JSON.stringify({ bytes: bytes.length, ...layout }, null, 2));
 
-if (reference === undefined) {
+if (command === "build") {
   mkdirSync(dirname(referencePath), { recursive: true });
   writeFileSync(referencePath, renderReference(bytes));
   console.log(`Wrote ${REFERENCE_PATH}`);
 } else {
-  assertSameBytes(bytes, reference.bytes);
-  if (reference.text !== renderReference(bytes)) {
-    throw new Error(`${REFERENCE_PATH} differs from the generated text; run npm run build:wasm`);
-  }
+  verifyReference(bytes, referencePath);
   console.log(`${REFERENCE_PATH} matches the rebuilt module`);
 }

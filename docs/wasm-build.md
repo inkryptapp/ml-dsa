@@ -57,10 +57,12 @@ Both rebuild commands run `scripts/wasm/main.ts`, which:
    temporary directory. The container writes the linked module to stdout.
 4. Saves the rebuilt module to a new temporary directory, prints its path,
    and runs the module checks below.
-5. For `verify`, decodes the committed base64 by importing the TypeScript
-   module, compares the bytes with the rebuild, then requires the committed
-   file text to equal what `build` would write. A difference fails with the
-   first differing byte offset and both SHA-256 digests.
+5. For `verify`, `verifyReference` in `scripts/wasm/module.ts` reads the
+   committed file, decodes its base64 string, compares the bytes with the
+   rebuild, then requires the file text to equal what `build` would write. A
+   difference fails with the first differing byte offset and both SHA-256
+   digests. It never writes the file; `test/wasm-verify.test.ts` checks this
+   without Docker.
 
 The packed-package check must compare the bytes embedded in the packed ESM
 with this reference.
@@ -126,8 +128,9 @@ Observations from the initial build:
 
 ## Module checks
 
-`checkModule` in `scripts/wasm/module.ts` runs on every rebuild, and
-`test/wasm-module.test.ts` checks the committed module independently:
+`checkModule` in `scripts/wasm/module.ts` is the single definition of these
+checks. Every rebuild runs it, and `test/wasm-module.test.ts` runs it on the
+committed module and on small synthetic modules that break each rule:
 
 - The module validates and instantiates with no imports.
 - It has exactly 13 exports: the nine functions
@@ -135,11 +138,16 @@ Observations from the initial build:
   globals `__stack_low`, `__stack_high` and `__heap_base`.
 - The memory is an unshared `ArrayBuffer` of exactly `MEMORY_PAGES` pages,
   and `memory.grow(1)` fails, so the initial and maximum sizes are equal.
-- `__stack_low` is 16-byte aligned, the stack is exactly `STACK_SIZE` bytes,
-  and `__stack_high` is at or below `__heap_base`.
-- The workspace for the largest parameter set and the maximum message
-  (1,061,039 bytes including padding) starts at the first 16-byte boundary at
-  or above `__heap_base`. It must fit in memory, and `MEMORY_PAGES` must be
+- The stack comes first: `__stack_low` is 0, the stack is exactly
+  `STACK_SIZE` bytes, and `__stack_high` is 16-byte aligned and below
+  `__heap_base`.
+- Every data segment is active with a constant offset and lies within
+  `__stack_high` to `__heap_base`.
+- The workspace slots (`WORKSPACE_SLOTS`, from spec #21 Implementation
+  Decision 5) have 16-byte-aligned offsets and disjoint ranges in address
+  order, starting at the first 16-byte boundary at or above `__heap_base`.
+  The message slot at full capacity ends 1,061,039 bytes after that start,
+  including padding. The end must fit in memory, and `MEMORY_PAGES` must be
   the smallest page count that holds it.
 
 ## Memory layout

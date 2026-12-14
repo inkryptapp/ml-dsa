@@ -4,7 +4,8 @@
 # arrives as a tar (git archive) on stdin and the linked module leaves as raw
 # bytes on stdout. See docs/wasm-build.md.
 #
-# Required environment: STACK_SIZE and MEMORY_PAGES (scripts/wasm/config.ts).
+# Required environment: STACK_SIZE and MEMORY_PAGES, which main.ts passes from
+# scripts/wasm/module.ts.
 set -euo pipefail
 
 : "${STACK_SIZE:?}" "${MEMORY_PAGES:?}"
