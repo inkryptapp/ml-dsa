@@ -43,11 +43,12 @@ function decode(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+function fail(problem: string): never {
+  throw new Error(`ML-DSA WebAssembly module ${problem}`);
+}
+
 function instantiate(module: WebAssembly.Module): Instance {
   const { exports } = new WebAssembly.Instance(module, {});
-  const fail = (problem: string): never => {
-    throw new Error(`ML-DSA WebAssembly module ${problem}`);
-  };
   const address = (name: string): number => {
     const global = exports[name];
     const value: unknown = global instanceof WebAssembly.Global ? global.value : undefined;
@@ -66,7 +67,7 @@ function instantiate(module: WebAssembly.Module): Instance {
   const { memory } = exports;
   const buffer = memory instanceof WebAssembly.Memory ? memory.buffer : undefined;
   if (!(buffer instanceof ArrayBuffer)) {
-    return fail("memory is missing or shared");
+    fail("memory is missing or shared");
   }
   const stackLow = address("__stack_low");
   const stackHigh = address("__stack_high");
