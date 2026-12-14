@@ -5,7 +5,7 @@
 // Nothing here ships in the package.
 import { afterEach } from "vitest";
 
-import { WORKSPACE_SLOTS } from "../../scripts/wasm/module.ts";
+import { workspaceSlot } from "../../src/workspace.ts";
 
 export interface Observed {
   /** The real exports; tests call nothing through them. */
@@ -48,7 +48,7 @@ afterEach(() => {
   }
 });
 
-const [, , , , , , MESSAGE] = WORKSPACE_SLOTS;
+const MESSAGE = workspaceSlot("message");
 
 function observe(exports: WebAssembly.Exports): Observed {
   const address = (name: string): number => {

@@ -2,7 +2,7 @@
 // Decisions 3-5). Every layout fact comes from the instantiated module and is checked with
 // exact integer arithmetic before any input is copied or any address is passed to C.
 import { mldsaWasmBase64 } from "./generated/mldsa-wasm.ts";
-import { WORKSPACE_SLOTS } from "./workspace.ts";
+import { WORKSPACE_SLOTS, workspaceSlot } from "./workspace.ts";
 
 export type Level = "44" | "65" | "87";
 type Export = (...args: number[]) => unknown;
@@ -28,7 +28,7 @@ export interface Workspace {
   readonly keypair: Readonly<Record<Level, Export>>;
 }
 
-const [, , , , , , MESSAGE] = WORKSPACE_SLOTS;
+const MESSAGE = workspaceSlot("message");
 const WASM32_BYTES = 2 ** 32;
 
 let compiled: WebAssembly.Module | undefined;

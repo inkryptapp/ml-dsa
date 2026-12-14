@@ -1,5 +1,5 @@
 import { type Level, inWorkspace } from "./runtime.ts";
-import { WORKSPACE_SLOTS } from "./workspace.ts";
+import { workspaceSlot } from "./workspace.ts";
 
 /** One ML-DSA parameter set. The operations do not depend on `this`. */
 export interface MlDsa {
@@ -21,7 +21,9 @@ export interface MlDsa {
   readonly keygen: (seed: Uint8Array) => Uint8Array<ArrayBuffer>;
 }
 
-const [SEED, , PUBLIC_KEY, SECRET_KEY] = WORKSPACE_SLOTS;
+const SEED = workspaceSlot("seed");
+const PUBLIC_KEY = workspaceSlot("public key");
+const SECRET_KEY = workspaceSlot("expanded secret key");
 
 // Intrinsic accessors read internal slots, so they work across realms and ignore overrides.
 function accessor(target: object, key: PropertyKey): (value: unknown) => unknown {

@@ -19,3 +19,12 @@ export const WORKSPACE_SLOTS = [
   { name: "domain separation prefix", offset: 12_192, capacity: 257 },
   { name: "message", offset: 12_464, capacity: 1_048_575 },
 ] as const satisfies readonly WorkspaceSlot[];
+
+/** Returns the slot called `name`, so callers never depend on its position in the table. */
+export function workspaceSlot(name: (typeof WORKSPACE_SLOTS)[number]["name"]): WorkspaceSlot {
+  const slot = WORKSPACE_SLOTS.find((candidate) => candidate.name === name);
+  if (slot === undefined) {
+    throw new Error(`missing workspace slot ${name}`);
+  }
+  return slot;
+}
