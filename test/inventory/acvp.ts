@@ -50,12 +50,11 @@ export function inventoryAcvpSuite(files: AcvpSuiteFiles): Inventory {
     groupSets.set(where.group, (groupSets.get(where.group) ?? new Set()).add(where.parameterSet));
   }
   const expected = readEntries(files.expected, (group, caseId) => {
+    if (caseId !== undefined) {
+      return caseSets.get(`${group} ${caseId}`);
+    }
     const [only, ...others] = groupSets.get(group) ?? [];
-    return caseId === undefined
-      ? others.length === 0
-        ? only
-        : undefined
-      : caseSets.get(`${group} ${caseId}`);
+    return others.length === 0 ? only : undefined;
   });
   const mode = prompts.mode;
   if (mode === "sigGen" && files.projection === undefined) {
@@ -103,7 +102,6 @@ function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-/** Reads one file's cases. `setsByGroup` supplies the parameter set for groups without one. */
 /** Reads one file's cases. `setFor` supplies the parameter set for groups without one. */
 function readEntries(
   file: ParsedFile,
@@ -126,16 +124,14 @@ function readEntries(
   for (const groupJson of top.array("testGroups")) {
     const tgId = new Fields(groupJson, suiteWhere, "test group").integer("tgId");
     const groupWhere = { ...suiteWhere, group: `tgId ${tgId}` };
-    const probe = new Fields(groupJson, groupWhere, "test group");
     const groupSet =
-      setFor === undefined ? probe.oneOf("parameterSet", PARAMETER_SETS) : setFor(groupWhere.group);
-    const group = new Fields(groupJson, { ...groupWhere, parameterSet: groupSet }, "test group");
+      setFor === undefined
+        ? new Fields(groupJson, groupWhere, "test group").oneOf("parameterSet", PARAMETER_SETS)
+        : setFor(groupWhere.group);
+    const setWhere = { ...groupWhere, parameterSet: groupSet };
+    const group = new Fields(groupJson, setWhere, "test group");
     for (const testJson of group.array("tests")) {
-      const caseId = new Fields(
-        testJson,
-        { ...groupWhere, parameterSet: groupSet },
-        "test",
-      ).integer("tcId");
+      const caseId = new Fields(testJson, setWhere, "test").integer("tcId");
       const parameterSet = setFor === undefined ? groupSet : setFor(groupWhere.group, caseId);
       const where = { ...groupWhere, parameterSet, caseId };
       const test = new Fields(testJson, where, "test");

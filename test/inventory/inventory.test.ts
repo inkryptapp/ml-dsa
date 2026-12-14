@@ -5,44 +5,43 @@ import {
   formatInventoryReport,
   type InventoryCounts,
   loadPinnedInventory,
+  perSet,
 } from "./inventory.ts";
 import type { CaseLocation, Inventory } from "./model.ts";
 
 describe("pinned inventory", () => {
   const inventory = loadPinnedInventory();
   const counts = countInventory(inventory);
-  const sum = (perSet: Record<string, number> | undefined) =>
-    Object.values(perSet ?? {}).reduce((total, count) => total + count, 0);
+  const sum = (bySet: Record<string, number> | undefined) =>
+    Object.values(bySet ?? {}).reduce((total, count) => total + count, 0);
 
   test("accounts for 606 / 655 / 677 applicable records, 1,938 in all", () => {
-    const perSet = { "ML-DSA-44": 0, "ML-DSA-65": 0, "ML-DSA-87": 0 };
+    const bySet = perSet(0);
     for (const record of inventory.applicable) {
-      perSet[record.location.parameterSet] += 1;
+      bySet[record.location.parameterSet] += 1;
     }
 
-    expect(perSet).toEqual({ "ML-DSA-44": 606, "ML-DSA-65": 655, "ML-DSA-87": 677 });
+    expect(bySet).toEqual(perSet(606, 655, 677));
     expect(inventory.applicable).toHaveLength(1938);
   });
 
   test("splits the records across the six boundaries of spec #21", () => {
     expect(counts.byBoundary).toEqual({
-      public: { "ML-DSA-44": 215, "ML-DSA-65": 245, "ML-DSA-87": 276 },
-      keygen: { "ML-DSA-44": 25, "ML-DSA-65": 25, "ML-DSA-87": 25 },
-      "private-deterministic-seed": { "ML-DSA-44": 88, "ML-DSA-65": 98, "ML-DSA-87": 89 },
-      "private-expanded-key": { "ML-DSA-44": 60, "ML-DSA-65": 60, "ML-DSA-87": 60 },
-      "private-formatted-message": { "ML-DSA-44": 105, "ML-DSA-65": 105, "ML-DSA-87": 105 },
-      "private-mu": { "ML-DSA-44": 113, "ML-DSA-65": 122, "ML-DSA-87": 122 },
+      public: perSet(215, 245, 276),
+      keygen: perSet(25),
+      "private-deterministic-seed": perSet(88, 98, 89),
+      "private-expanded-key": perSet(60),
+      "private-formatted-message": perSet(105),
+      "private-mu": perSet(113, 122, 122),
     });
     expect(Object.values(counts.byBoundary).map(sum)).toEqual([736, 75, 275, 180, 315, 357]);
   });
 
   test("keeps 1,020 of the 1,335 ACVP records and excludes only the 315 HashML-DSA cases", () => {
-    const each = (n: number) => ({ "ML-DSA-44": n, "ML-DSA-65": n, "ML-DSA-87": n });
-
-    expect(counts.applicableBySuite["ACVP ML-DSA keyGen FIPS204"]).toEqual(each(25));
-    expect(counts.applicableBySuite["ACVP ML-DSA sigGen FIPS204"]).toEqual(each(90));
-    expect(counts.applicableBySuite["ACVP ML-DSA sigGen FIPS204-tr1"]).toEqual(each(180));
-    expect(counts.applicableBySuite["ACVP ML-DSA sigVer FIPS204"]).toEqual(each(45));
+    expect(counts.applicableBySuite["ACVP ML-DSA keyGen FIPS204"]).toEqual(perSet(25));
+    expect(counts.applicableBySuite["ACVP ML-DSA sigGen FIPS204"]).toEqual(perSet(90));
+    expect(counts.applicableBySuite["ACVP ML-DSA sigGen FIPS204-tr1"]).toEqual(perSet(180));
+    expect(counts.applicableBySuite["ACVP ML-DSA sigVer FIPS204"]).toEqual(perSet(45));
     const acvp = inventory.excluded.filter((c) => c.location.source === "ACVP");
     expect(acvp).toHaveLength(315);
     expect(new Set(acvp.map((c) => c.reason))).toEqual(new Set(["hashml-dsa"]));
@@ -95,11 +94,9 @@ describe("pinned inventory", () => {
   });
 
   test("keeps 287 sign_seed and 631 verify cases and excludes only the 220 sign_noseed cases", () => {
-    expect(counts.applicableBySuite["Wycheproof sign_seed testvectors_v1"]).toEqual({
-      "ML-DSA-44": 86,
-      "ML-DSA-65": 105,
-      "ML-DSA-87": 96,
-    });
+    expect(counts.applicableBySuite["Wycheproof sign_seed testvectors_v1"]).toEqual(
+      perSet(86, 105, 96),
+    );
     expect(sum(counts.applicableBySuite["Wycheproof verify testvectors_v1"])).toBe(631);
     const verifyResults: Record<string, number> = {};
     for (const record of inventory.applicable) {
@@ -189,16 +186,16 @@ describe("count check", () => {
   });
   const expected: InventoryCounts = {
     applicableBySuite: {
-      "Wycheproof verify testvectors_v1": { "ML-DSA-44": 2, "ML-DSA-65": 0, "ML-DSA-87": 0 },
+      "Wycheproof verify testvectors_v1": perSet(2, 0, 0),
     },
     excludedBySuite: {},
     byBoundary: {
-      public: { "ML-DSA-44": 2, "ML-DSA-65": 0, "ML-DSA-87": 0 },
-      keygen: { "ML-DSA-44": 0, "ML-DSA-65": 0, "ML-DSA-87": 0 },
-      "private-deterministic-seed": { "ML-DSA-44": 0, "ML-DSA-65": 0, "ML-DSA-87": 0 },
-      "private-expanded-key": { "ML-DSA-44": 0, "ML-DSA-65": 0, "ML-DSA-87": 0 },
-      "private-formatted-message": { "ML-DSA-44": 0, "ML-DSA-65": 0, "ML-DSA-87": 0 },
-      "private-mu": { "ML-DSA-44": 0, "ML-DSA-65": 0, "ML-DSA-87": 0 },
+      public: perSet(2, 0, 0),
+      keygen: perSet(0),
+      "private-deterministic-seed": perSet(0),
+      "private-expanded-key": perSet(0),
+      "private-formatted-message": perSet(0),
+      "private-mu": perSet(0),
     },
   };
 

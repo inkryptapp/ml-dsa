@@ -11,49 +11,43 @@ import {
 import { readPinnedFiles } from "./pinned-files.ts";
 import { inventoryWycheproofFile } from "./wycheproof.ts";
 
-type PerSet = Readonly<Record<ParameterSet, number>>;
+type SetCounts = Readonly<Record<ParameterSet, number>>;
 
 /** Record counts by suite and by boundary. They count fixture records, not executed tests. */
 export interface InventoryCounts {
-  readonly applicableBySuite: Readonly<Record<string, PerSet>>;
-  readonly excludedBySuite: Readonly<Record<string, PerSet>>;
-  readonly byBoundary: Readonly<Record<Boundary, PerSet>>;
+  readonly applicableBySuite: Readonly<Record<string, SetCounts>>;
+  readonly excludedBySuite: Readonly<Record<string, SetCounts>>;
+  readonly byBoundary: Readonly<Record<Boundary, SetCounts>>;
 }
 
-const each = (count: number): PerSet => ({
-  "ML-DSA-44": count,
-  "ML-DSA-65": count,
-  "ML-DSA-87": count,
-});
-const sets = (a: number, b: number, c: number): PerSet => ({
-  "ML-DSA-44": a,
-  "ML-DSA-65": b,
-  "ML-DSA-87": c,
-});
+/** A new count per parameter set: one value for all three sets, or one each for 44, 65, 87. */
+export function perSet(ml44: number, ml65 = ml44, ml87 = ml44): Record<ParameterSet, number> {
+  return { "ML-DSA-44": ml44, "ML-DSA-65": ml65, "ML-DSA-87": ml87 };
+}
 
 /** The applicable and excluded records of spec #21, Testing Decision 2, at the pinned commits. */
 export const EXPECTED_COUNTS: InventoryCounts = {
   applicableBySuite: {
-    "ACVP ML-DSA keyGen FIPS204": each(25),
-    "ACVP ML-DSA sigGen FIPS204": each(90),
-    "ACVP ML-DSA sigGen FIPS204-tr1": each(180),
-    "ACVP ML-DSA sigVer FIPS204": each(45),
-    "Wycheproof sign_seed testvectors_v1": sets(86, 105, 96),
-    "Wycheproof verify testvectors_v1": sets(180, 210, 241),
+    "ACVP ML-DSA keyGen FIPS204": perSet(25),
+    "ACVP ML-DSA sigGen FIPS204": perSet(90),
+    "ACVP ML-DSA sigGen FIPS204-tr1": perSet(180),
+    "ACVP ML-DSA sigVer FIPS204": perSet(45),
+    "Wycheproof sign_seed testvectors_v1": perSet(86, 105, 96),
+    "Wycheproof verify testvectors_v1": perSet(180, 210, 241),
   },
   excludedBySuite: {
-    "ACVP ML-DSA sigGen FIPS204": each(30),
-    "ACVP ML-DSA sigGen FIPS204-tr1": each(60),
-    "ACVP ML-DSA sigVer FIPS204": each(15),
-    "Wycheproof sign_noseed testvectors_v1": sets(73, 78, 69),
+    "ACVP ML-DSA sigGen FIPS204": perSet(30),
+    "ACVP ML-DSA sigGen FIPS204-tr1": perSet(60),
+    "ACVP ML-DSA sigVer FIPS204": perSet(15),
+    "Wycheproof sign_noseed testvectors_v1": perSet(73, 78, 69),
   },
   byBoundary: {
-    public: sets(215, 245, 276),
-    keygen: each(25),
-    "private-deterministic-seed": sets(88, 98, 89),
-    "private-expanded-key": each(60),
-    "private-formatted-message": each(105),
-    "private-mu": sets(113, 122, 122),
+    public: perSet(215, 245, 276),
+    keygen: perSet(25),
+    "private-deterministic-seed": perSet(88, 98, 89),
+    "private-expanded-key": perSet(60),
+    "private-formatted-message": perSet(105),
+    "private-mu": perSet(113, 122, 122),
   },
 };
 
@@ -109,27 +103,22 @@ export function suiteLabel(location: CaseLocation): string {
 }
 
 export function countInventory(inventory: Inventory): InventoryCounts {
-  const zero = (): Record<ParameterSet, number> => ({
-    "ML-DSA-44": 0,
-    "ML-DSA-65": 0,
-    "ML-DSA-87": 0,
-  });
   const applicableBySuite: Record<string, Record<ParameterSet, number>> = {};
   const excludedBySuite: Record<string, Record<ParameterSet, number>> = {};
   const byBoundary: Record<Boundary, Record<ParameterSet, number>> = {
-    public: zero(),
-    keygen: zero(),
-    "private-deterministic-seed": zero(),
-    "private-expanded-key": zero(),
-    "private-formatted-message": zero(),
-    "private-mu": zero(),
+    public: perSet(0),
+    keygen: perSet(0),
+    "private-deterministic-seed": perSet(0),
+    "private-expanded-key": perSet(0),
+    "private-formatted-message": perSet(0),
+    "private-mu": perSet(0),
   };
   for (const { location, boundary } of inventory.applicable) {
-    (applicableBySuite[suiteLabel(location)] ??= zero())[location.parameterSet] += 1;
+    (applicableBySuite[suiteLabel(location)] ??= perSet(0))[location.parameterSet] += 1;
     byBoundary[boundary][location.parameterSet] += 1;
   }
   for (const { location } of inventory.excluded) {
-    (excludedBySuite[suiteLabel(location)] ??= zero())[location.parameterSet] += 1;
+    (excludedBySuite[suiteLabel(location)] ??= perSet(0))[location.parameterSet] += 1;
   }
   return { applicableBySuite, excludedBySuite, byBoundary };
 }
@@ -139,8 +128,8 @@ export function checkInventoryCounts(actual: InventoryCounts, expected: Inventor
   const differences: string[] = [];
   const compare = (
     label: string,
-    found: Readonly<Record<string, PerSet>>,
-    wanted: Readonly<Record<string, PerSet>>,
+    found: Readonly<Record<string, SetCounts>>,
+    wanted: Readonly<Record<string, SetCounts>>,
   ) => {
     for (const key of [...new Set([...Object.keys(wanted), ...Object.keys(found)])].sort()) {
       for (const set of PARAMETER_SETS) {
@@ -162,14 +151,14 @@ export function checkInventoryCounts(actual: InventoryCounts, expected: Inventor
 
 /** Formats the counts as plain-text tables by suite and by boundary. */
 export function formatInventoryReport(counts: InventoryCounts): string {
-  const table = (title: string, rows: Readonly<Record<string, PerSet>>, totalLabel?: string) => {
+  const table = (title: string, rows: Readonly<Record<string, SetCounts>>, totalLabel?: string) => {
     const line = (label: string, values: readonly (string | number)[]) =>
       [label.padEnd(40), ...values.map((value) => String(value).padStart(9))].join(" ");
-    const cells = (row: PerSet) => {
+    const cells = (row: SetCounts) => {
       const values = PARAMETER_SETS.map((set) => row[set]);
       return [...values, values.reduce((sum, value) => sum + value, 0)];
     };
-    const total = { ...each(0) };
+    const total = perSet(0);
     for (const row of Object.values(rows)) {
       for (const set of PARAMETER_SETS) {
         total[set] += row[set];
@@ -181,7 +170,7 @@ export function formatInventoryReport(counts: InventoryCounts): string {
       ...(totalLabel === undefined ? [] : [line(totalLabel, cells(total))]),
     ];
   };
-  const sorted = (rows: Readonly<Record<string, PerSet>>) =>
+  const sorted = (rows: Readonly<Record<string, SetCounts>>) =>
     Object.fromEntries(Object.entries(rows).sort(([a], [b]) => a.localeCompare(b)));
 
   return [

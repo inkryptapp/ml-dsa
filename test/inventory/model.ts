@@ -160,10 +160,6 @@ export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function isParameterSet(value: unknown): value is ParameterSet {
-  return PARAMETER_SETS.some((set) => set === value);
-}
-
 /** Reads typed fields from one JSON object and reports failures at a fixed location. */
 export class Fields {
   readonly #object: Record<string, unknown>;
