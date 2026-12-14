@@ -38,7 +38,7 @@ function suite(mode: string, revision: string, groups: readonly GroupSpec[], hea
     })),
     expected: file("expectedResults.json", (spec) => ({
       group: {},
-      tests: spec.tests.map((t) => ({ tcId: t.prompt.tcId, ...t.expected })),
+      tests: spec.tests.map((t) => ({ tcId: t.prompt["tcId"], ...t.expected })),
     })),
     projection: file("internalProjection.json", (spec) => ({
       group: { ...spec.prompt, ...spec.projection },

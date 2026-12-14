@@ -73,29 +73,31 @@ function parseProvenance(directory: string): {
   const fail = (detail: string): never => {
     throw new Error(`${path}: ${detail}`);
   };
-  if (!isObject(json) || typeof json.repository !== "string" || typeof json.commit !== "string") {
+  if (!isObject(json)) {
     return fail("expected repository and commit strings");
   }
-  if (!/^[0-9a-f]{40}$/.test(json.commit) || !Array.isArray(json.files)) {
+  const { repository, commit, files: entries } = json;
+  if (typeof repository !== "string" || typeof commit !== "string") {
+    return fail("expected repository and commit strings");
+  }
+  if (!/^[0-9a-f]{40}$/.test(commit) || !Array.isArray(entries)) {
     return fail("expected a 40-digit commit and a files array");
   }
-  const files = json.files.map((entry: unknown): ProvenanceEntry => {
+  const files = entries.map((entry: unknown): ProvenanceEntry => {
+    if (!isObject(entry)) {
+      return fail(`malformed file entry ${JSON.stringify(entry)}`);
+    }
+    const { path, upstreamPath, url, sha256 } = entry;
     if (
-      !isObject(entry) ||
-      typeof entry.path !== "string" ||
-      typeof entry.upstreamPath !== "string" ||
-      typeof entry.url !== "string" ||
-      typeof entry.sha256 !== "string" ||
-      !/^[0-9a-f]{64}$/.test(entry.sha256)
+      typeof path !== "string" ||
+      typeof upstreamPath !== "string" ||
+      typeof url !== "string" ||
+      typeof sha256 !== "string" ||
+      !/^[0-9a-f]{64}$/.test(sha256)
     ) {
       return fail(`malformed file entry ${JSON.stringify(entry)}`);
     }
-    return {
-      path: entry.path,
-      upstreamPath: entry.upstreamPath,
-      url: entry.url,
-      sha256: entry.sha256,
-    };
+    return { path, upstreamPath, url, sha256 };
   });
-  return { repository: json.repository, commit: json.commit, files };
+  return { repository, commit, files };
 }
