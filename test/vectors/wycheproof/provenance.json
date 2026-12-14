@@ -1,0 +1,66 @@
+{
+  "repository": "https://github.com/C2SP/wycheproof",
+  "commit": "c0cfeee0654850a5f407628a00381e6e685227cd",
+  "files": [
+    {
+      "path": "LICENSE",
+      "upstreamPath": "LICENSE",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/LICENSE",
+      "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+    },
+    {
+      "path": "mldsa_44_sign_noseed_test.json",
+      "upstreamPath": "testvectors_v1/mldsa_44_sign_noseed_test.json",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mldsa_44_sign_noseed_test.json",
+      "sha256": "82191a3caf22c00a2c0686ca7e29dbf45b91b6d1c361bdd5687fb228d423d442"
+    },
+    {
+      "path": "mldsa_44_sign_seed_test.json",
+      "upstreamPath": "testvectors_v1/mldsa_44_sign_seed_test.json",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mldsa_44_sign_seed_test.json",
+      "sha256": "cc12df1c6c7dd5591195151ed2ae98708bf5de2df24bb06dc00b031f7c60b8cd"
+    },
+    {
+      "path": "mldsa_44_verify_test.json",
+      "upstreamPath": "testvectors_v1/mldsa_44_verify_test.json",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mldsa_44_verify_test.json",
+      "sha256": "f70759c95146ff3057ae9708438f6e8d25ba822e3af11d2e87bb20d9a9c39d0e"
+    },
+    {
+      "path": "mldsa_65_sign_noseed_test.json",
+      "upstreamPath": "testvectors_v1/mldsa_65_sign_noseed_test.json",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mldsa_65_sign_noseed_test.json",
+      "sha256": "a83aa58a50bad259d34e0ad626e7eacd095ee7ae80d9717c4cbe1c765edd7223"
+    },
+    {
+      "path": "mldsa_65_sign_seed_test.json",
+      "upstreamPath": "testvectors_v1/mldsa_65_sign_seed_test.json",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mldsa_65_sign_seed_test.json",
+      "sha256": "e26b2bb9ab8d45ed570ba6828c7e40b6fa3e1545bb8bc2c449c77531760133e0"
+    },
+    {
+      "path": "mldsa_65_verify_test.json",
+      "upstreamPath": "testvectors_v1/mldsa_65_verify_test.json",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mldsa_65_verify_test.json",
+      "sha256": "1ca235f61928421a173a171780beb00264ae9155dc33c52a11e1766cc7979034"
+    },
+    {
+      "path": "mldsa_87_sign_noseed_test.json",
+      "upstreamPath": "testvectors_v1/mldsa_87_sign_noseed_test.json",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mldsa_87_sign_noseed_test.json",
+      "sha256": "911e90bfc5a40e1ebed21580c079bb5e7233e6bd87a35fa285af5870ecfb79ad"
+    },
+    {
+      "path": "mldsa_87_sign_seed_test.json",
+      "upstreamPath": "testvectors_v1/mldsa_87_sign_seed_test.json",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mldsa_87_sign_seed_test.json",
+      "sha256": "6e801c2916fee64e71cd845928513726cdbfe688ef41be4544e472e4d8742c8e"
+    },
+    {
+      "path": "mldsa_87_verify_test.json",
+      "upstreamPath": "testvectors_v1/mldsa_87_verify_test.json",
+      "url": "https://raw.githubusercontent.com/C2SP/wycheproof/c0cfeee0654850a5f407628a00381e6e685227cd/testvectors_v1/mldsa_87_verify_test.json",
+      "sha256": "54adffe10f6dad7941ffd97f77ad4e5c85cb3a54d44cf5ce1c95cb1757b9ba14"
+    }
+  ]
+}
