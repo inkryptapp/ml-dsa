@@ -25,6 +25,8 @@ export interface AcvpSuiteFiles {
 
 /** One test case of one file, keyed by algorithm, mode, revision, vsId, tgId and tcId. */
 interface Entry {
+  readonly groupJson: unknown;
+  readonly testJson: unknown;
   readonly group: Fields;
   readonly test: Fields;
   /** Expected-result groups carry no parameterSet. */
@@ -53,12 +55,15 @@ export function inventoryAcvpSuite(files: AcvpSuiteFiles): Inventory {
   const applicable: VectorCase[] = [];
   const excluded: ExcludedCase[] = [];
   for (const [key, prompt] of prompts.entries) {
-    const answer = take(expected.entries, key, prompt, files.expected.path);
-    const projection = projections && take(projections.entries, key, prompt, projections.path);
     const location: CaseLocation = {
       ...prompt.where,
       parameterSet: prompt.group.oneOf("parameterSet", PARAMETER_SETS),
     };
+    const answer = withParameterSet(
+      take(expected.entries, key, prompt, files.expected.path),
+      location.parameterSet,
+    );
+    const projection = projections && take(projections.entries, key, prompt, projections.path);
     const record = classify(mode, prompt, answer, projection, location);
     if ("reason" in record) {
       excluded.push(record);
@@ -82,6 +87,17 @@ function take(entries: Map<string, Entry>, key: string, prompt: Entry, path: str
   }
   entries.delete(key);
   return entry;
+}
+
+/** Rebuilds a matched expected-result entry so its diagnostics name the prompt's set. */
+function withParameterSet(entry: Entry, parameterSet: ParameterSet): Entry {
+  const where = { ...entry.where, parameterSet };
+  return {
+    ...entry,
+    where,
+    group: new Fields(entry.groupJson, { ...where, caseId: undefined }, "test group"),
+    test: new Fields(entry.testJson, where, "test"),
+  };
 }
 
 function baseName(path: string): string {
@@ -118,7 +134,7 @@ function readEntries(file: ParsedFile, role: "prompt" | "expected" | "projection
       if (entries.has(key)) {
         test.fail("duplicate record");
       }
-      entries.set(key, { group, test, where });
+      entries.set(key, { groupJson, testJson, group, test, where });
     }
   }
   return { path: file.path, mode, revision, entries };

@@ -347,6 +347,21 @@ describe("failures name the pinned file, suite, revision, set, group and case", 
     );
   });
 
+  test("a malformed expected result names the prompt's parameter set", () => {
+    const files = suite("sigVer", "FIPS204", [
+      {
+        prompt: { testType: "AFT", parameterSet: "ML-DSA-87", ...PURE },
+        tests: [
+          { prompt: { tcId: 1, ...PK, ...PURE_INPUT, ...SIG }, expected: { testPassed: "yes" } },
+        ],
+      },
+    ]);
+
+    expect(() => inventoryAcvpSuite({ prompt: files.prompt, expected: files.expected })).toThrow(
+      `${DIR}/ML-DSA-sigVer-FIPS204/expectedResults.json, ACVP ML-DSA sigVer FIPS204, ML-DSA-87, tgId 1, tcId 1: test field "testPassed" must be a boolean`,
+    );
+  });
+
   test("a sigGen suite without its projection", () => {
     const files = suite("sigGen", "FIPS204-tr1", [pureSeed()]);
 
