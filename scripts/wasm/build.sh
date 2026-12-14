@@ -2,7 +2,8 @@
 # Builds the embedded ML-DSA WebAssembly module inside the pinned WASI SDK
 # image. scripts/wasm/main.ts runs it in a fresh container: the upstream tree
 # arrives as a tar (git archive) on stdin and the linked module leaves as raw
-# bytes on stdout. See docs/wasm-build.md.
+# bytes on stdout. The tool versions go to stderr, where main.ts checks them.
+# See docs/wasm-build.md.
 #
 # Required environment: STACK_SIZE and MEMORY_PAGES, which main.ts passes from
 # scripts/wasm/module.ts.
@@ -11,6 +12,12 @@ set -euo pipefail
 : "${STACK_SIZE:?}" "${MEMORY_PAGES:?}"
 
 bin=/opt/wasi-sdk/bin
+{
+  "$bin/clang" --version
+  "$bin/wasm-ld" --version
+  cat /opt/wasi-sdk/VERSION
+} >&2
+
 work=$(mktemp -d)
 cd "$work"
 mkdir mldsa-native out

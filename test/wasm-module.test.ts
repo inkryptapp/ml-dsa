@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { MEMORY_PAGES, STACK_SIZE, checkModule } from "../scripts/wasm/module.ts";
+import { MEMORY_PAGES, STACK_SIZE, WORKSPACE_SLOTS, checkModule } from "../scripts/wasm/module.ts";
 import { mldsaWasmBase64 } from "../src/generated/mldsa-wasm.ts";
 
 describe("committed WebAssembly module", () => {
@@ -8,6 +8,38 @@ describe("committed WebAssembly module", () => {
     const bytes = Buffer.from(mldsaWasmBase64, "base64");
 
     expect(checkModule(bytes)).toMatchObject({ pages: MEMORY_PAGES, stackLow: 0 });
+  });
+});
+
+describe("WORKSPACE_SLOTS", () => {
+  test("starts the workspace with the first slot", () => {
+    expect(WORKSPACE_SLOTS[0]?.offset).toBe(0);
+  });
+
+  test("aligns every slot to 16 bytes", () => {
+    expect(WORKSPACE_SLOTS.filter((slot) => slot.offset % 16 !== 0)).toEqual([]);
+  });
+
+  test("gives every slot a positive integer capacity", () => {
+    expect(
+      WORKSPACE_SLOTS.filter((slot) => !Number.isSafeInteger(slot.capacity) || slot.capacity <= 0),
+    ).toEqual([]);
+  });
+
+  test("keeps slots disjoint in address order", () => {
+    const overlaps = WORKSPACE_SLOTS.slice(1).filter((slot, index) => {
+      const previous = WORKSPACE_SLOTS[index];
+      return previous === undefined || slot.offset < previous.offset + previous.capacity;
+    });
+
+    expect(overlaps).toEqual([]);
+  });
+
+  test("ends the message slot 1,061,039 bytes after the workspace start", () => {
+    const message = WORKSPACE_SLOTS.at(-1);
+
+    expect(message).toMatchObject({ name: "message" });
+    expect(message && message.offset + message.capacity).toBe(1_061_039);
   });
 });
 
@@ -178,39 +210,12 @@ describe("checkModule", () => {
   test("rejects a workspace that does not fit in memory", () => {
     const module = syntheticModule({ heapBase: MEMORY_PAGES * 65_536, segments: [] });
 
-    expect(() => checkModule(module)).toThrow(/message slot ends at \d+, beyond memory/);
+    expect(() => checkModule(module)).toThrow(/workspace ends at \d+, beyond memory/);
   });
 
   test("rejects an extra export such as a test hook", () => {
     expect(() => checkModule(syntheticModule({ extraExport: "test_hook" }))).toThrow(
       /function test_hook/,
-    );
-  });
-
-  test("rejects workspace slots that overlap or are misaligned", () => {
-    const slots = [
-      { name: "seed", offset: 0, capacity: 32 },
-      { name: "signature", offset: 24, capacity: 4_627 },
-      { name: "message", offset: 4_640, capacity: 1_048_575 },
-    ];
-
-    expect(() => checkModule(syntheticModule(), slots)).toThrow(
-      [
-        "signature slot at offset 24 is not 16-byte aligned",
-        "signature slot at offset 24 overlaps the seed slot ending at 32",
-        "message slot at offset 4640 overlaps the signature slot ending at 4651",
-      ].join("\n"),
-    );
-  });
-
-  test("rejects a first slot that does not start the workspace", () => {
-    const slots = [
-      { name: "seed", offset: -32, capacity: 32 },
-      { name: "message", offset: 16, capacity: 1_048_575 },
-    ];
-
-    expect(() => checkModule(syntheticModule(), slots)).toThrow(
-      "seed slot at offset -32 does not start the workspace at offset 0",
     );
   });
 
@@ -222,17 +227,6 @@ describe("checkModule", () => {
 
     expect(() => checkModule(module)).toThrow(
       "module defines 2 memories, expected only the exported memory",
-    );
-  });
-
-  test("rejects a slot with a capacity that is not a positive integer", () => {
-    const slots = [
-      { name: "seed", offset: 0, capacity: 32 },
-      { name: "message", offset: 32, capacity: -16 },
-    ];
-
-    expect(() => checkModule(syntheticModule(), slots)).toThrow(
-      "message slot has offset 32 and capacity -16; both must be integers and the capacity positive",
     );
   });
 

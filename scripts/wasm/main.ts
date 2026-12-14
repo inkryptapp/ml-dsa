@@ -5,7 +5,11 @@
 //
 // Both require the submodule at the pinned commit and clean build inputs.
 // Set DOCKER to choose the container CLI (default: docker, else podman).
-import { spawnSync, type SpawnSyncOptionsWithBufferEncoding } from "node:child_process";
+import {
+  spawnSync,
+  type SpawnSyncOptionsWithBufferEncoding,
+  type SpawnSyncReturns,
+} from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -31,23 +35,28 @@ function run(
   command: string,
   args: string[],
   options: SpawnSyncOptionsWithBufferEncoding = {},
-): Buffer<ArrayBuffer> {
+): SpawnSyncReturns<Buffer<ArrayBuffer>> {
   const result = spawnSync(command, args, {
     cwd: root,
     maxBuffer: 256 * 1024 * 1024,
     stdio: ["pipe", "pipe", "inherit"],
     ...options,
   });
+  // Captured stderr is still shown, also when the command fails.
+  if (result.stderr) {
+    process.stderr.write(result.stderr);
+  }
   if (result.error) {
     throw result.error;
   }
   if (result.status !== 0) {
     throw new Error(`${command} ${args[0]} exited with status ${result.status}`);
   }
-  return result.stdout;
+  return result;
 }
 
-const text = (command: string, args: string[]) => run(command, args).toString("utf8").trimEnd();
+const text = (command: string, args: string[]) =>
+  run(command, args).stdout.toString("utf8").trimEnd();
 
 function checkInputs(): void {
   const submodule = text("git", ["submodule", "status", "--", UPSTREAM_PATH]);
@@ -77,35 +86,26 @@ function containerCli(): string {
   return spawnSync("docker", ["--version"], { stdio: "ignore" }).error ? "podman" : "docker";
 }
 
+function imagePlatform(docker: string): string {
+  const inspect = spawnSync(
+    docker,
+    ["image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", IMAGE],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+  );
+  return inspect.status === 0 ? inspect.stdout.trimEnd() : "";
+}
+
+// The digest pins the image, so a local linux/amd64 copy needs no pull. The build
+// container runs with --pull never, so this is the only place that pulls.
 function prepareImage(docker: string): void {
+  if (imagePlatform(docker) === PLATFORM) {
+    return;
+  }
   run(docker, ["pull", "--platform", PLATFORM, IMAGE], { stdio: ["ignore", "inherit", "inherit"] });
-  const platform = text(docker, [
-    "image",
-    "inspect",
-    "--format",
-    "{{.Os}}/{{.Architecture}}",
-    IMAGE,
-  ]);
+  const platform = imagePlatform(docker);
   if (platform !== PLATFORM) {
-    throw new Error(`${IMAGE} is ${platform}, expected ${PLATFORM}`);
+    throw new Error(`${IMAGE} is ${platform || "missing"}, expected ${PLATFORM}`);
   }
-  const versions = text(docker, [
-    "run",
-    "--rm",
-    "--platform",
-    PLATFORM,
-    "--network",
-    "none",
-    IMAGE,
-    "sh",
-    "-c",
-    "/opt/wasi-sdk/bin/clang --version && /opt/wasi-sdk/bin/wasm-ld --version && cat /opt/wasi-sdk/VERSION",
-  ]);
-  const missing = TOOL_VERSIONS.filter((version) => !versions.includes(version));
-  if (missing.length > 0) {
-    throw new Error(`toolchain does not report ${missing.join(", ")}:\n${versions}`);
-  }
-  console.error(versions);
 }
 
 function buildModule(docker: string): Uint8Array<ArrayBuffer> {
@@ -117,15 +117,17 @@ function buildModule(docker: string): Uint8Array<ArrayBuffer> {
     UPSTREAM_COMMIT,
     "--",
     "mldsa",
-  ]);
+  ]).stdout;
   const script = readFileSync(join(root, "scripts/wasm/build.sh"), "utf8");
   console.error(`Building in ${IMAGE} (${PLATFORM})`);
-  return run(
+  const { stdout, stderr } = run(
     docker,
     [
       "run",
       "-i",
       "--rm",
+      "--pull",
+      "never",
       "--platform",
       PLATFORM,
       "--network",
@@ -140,8 +142,15 @@ function buildModule(docker: string): Uint8Array<ArrayBuffer> {
       script,
       "build.sh",
     ],
-    { input: source },
+    { input: source, stdio: ["pipe", "pipe", "pipe"] },
   );
+  // build.sh prints the tool versions to stderr before compiling.
+  const log = stderr.toString("utf8");
+  const missing = TOOL_VERSIONS.filter((version) => !log.includes(version));
+  if (missing.length > 0) {
+    throw new Error(`toolchain does not report ${missing.join(", ")}`);
+  }
+  return stdout;
 }
 
 const command = process.argv[2];
