@@ -45,7 +45,7 @@ Every pull request and push to `main` runs these workflows:
 | Workflow                         | What it runs                                                             |
 | -------------------------------- | ------------------------------------------------------------------------ |
 | `.github/workflows/ci.yml`       | `npm run check`, then confirms the worktree is unchanged.                |
-| `.github/workflows/test.yml`     | `npm test` on Node.js 22, 24 and 26.                                     |
+| `.github/workflows/test.yml`     | `npm test` on Node.js 22 and the current active LTS release.             |
 | `.github/workflows/wasm.yml`     | `npm run verify:wasm` with the submodule checked out.                    |
 | `.github/workflows/pr-title.yml` | `npm run check:pr-title` on the pull request title (pull requests only). |
 
