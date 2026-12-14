@@ -70,8 +70,9 @@ function checkInputs(): void {
 }
 
 function containerCli(): string {
-  if (process.env.DOCKER) {
-    return process.env.DOCKER;
+  const docker = process.env["DOCKER"];
+  if (docker) {
+    return docker;
   }
   return spawnSync("docker", ["--version"], { stdio: "ignore" }).error ? "podman" : "docker";
 }

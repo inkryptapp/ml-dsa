@@ -47,7 +47,7 @@ describe("verify:wasm comparison", () => {
 
   test("rejects a reference with one changed byte, reports where, and keeps the file", () => {
     const changed = Uint8Array.from(rebuilt);
-    changed[1000] ^= 0x01;
+    changed[1000] = (changed[1000] ?? 0) ^ 0x01;
     const path = referenceFile(renderReference(changed));
 
     const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
