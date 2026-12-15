@@ -29,7 +29,7 @@ import {
 } from "./module.ts";
 
 const root = resolve(import.meta.dirname, "../..");
-const BUILD_INPUTS = [".gitmodules", UPSTREAM_PATH, "scripts/wasm"];
+const BUILD_INPUTS = [".gitmodules", UPSTREAM_PATH, "scripts/wasm", "src/workspace.ts"];
 
 function run(
   command: string,

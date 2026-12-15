@@ -10,6 +10,6 @@
     "noEmit": true,
     "skipLibCheck": false
   },
-  "include": ["src", "test", "scripts"],
+  "include": ["src", "test", "scripts", "vitest.config.ts"],
   "exclude": ["vendor", "test/vectors", "src/generated"]
 }
