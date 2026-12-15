@@ -48,7 +48,7 @@ function tarballNames(output: string): string[] {
 
 export default function setup(project: TestProject) {
   const work = mkdtempSync(join(tmpdir(), "ml-dsa-package-"));
-  execFileSync(process.execPath, [join(root, "scripts", "package", "build.ts")], { cwd: root });
+  npm(["run", "--silent", "build"], root);
   // npm 10 still runs `prepare` with --ignore-scripts, and `npm pack` runs scripts in the
   // foreground by default, so their output would land in the JSON on stdout.
   const tarballs = tarballNames(

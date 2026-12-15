@@ -3,7 +3,7 @@
 // package compiles its own embedded bytes and runs its own cleanup while a test watches the
 // compiled bytes and linear memory, and may inject failures at an export or at initialization.
 // Nothing here ships in the package.
-import { afterEach } from "vitest";
+import { afterAll, afterEach, expect } from "vitest";
 
 import { WORKSPACE } from "../../src/workspace.ts";
 
@@ -46,6 +46,11 @@ afterEach(() => {
   } else {
     Object.defineProperty(Uint8Array.prototype, "fill", fill);
   }
+});
+afterAll(() => {
+  expect(WebAssembly.Module).toBe(original.Module);
+  expect(WebAssembly.Instance).toBe(original.Instance);
+  expect(Object.getOwnPropertyDescriptor(Uint8Array.prototype, "fill")).toEqual(fill);
 });
 
 function observe(exports: WebAssembly.Exports): Observed {
