@@ -240,7 +240,9 @@ digest is not evidence for this build.
   left a nonzero byte in a stack that was zero before the call. Upstream
   [does not guarantee this](https://github.com/pq-code-package/mldsa-native/blob/c9999d77599a9f0f0281ad745ad59a83f177b22c/API-CONVENTIONS.md#secret-data-left-on-the-stack),
   and the measurement cannot see WebAssembly locals or the engine's own
-  stack. The package still clears the whole stack after every operation.
+  stack. Spec [#21](https://github.com/inkryptapp/ml-dsa/issues/21)
+  requires the package runtime to clear the whole stack after every
+  operation.
 
 ### Constant-time evidence and its limits
 
@@ -432,8 +434,9 @@ High-water marks, in bytes:
 | 87  |             71,008 |              111,104 |            73,280 |
 
 Every measured value equals the static bound, so there is no discrepancy to
-investigate. The test requires this equality. The two numbers mean different
-things:
+investigate. The test fails when a measured value exceeds its bound. It
+prints a warning for a lower value or for residue. The two numbers mean
+different things:
 
 - A measured value is the lowest stack byte that some call in this run
   wrote. It says nothing about paths the run did not take or about frame
@@ -489,10 +492,11 @@ alters the module fails `npm run verify:wasm` and the digest test.
    build inputs. Run `npm run build:wasm` again and repeat from step 2 until
    it passes and writes `src/generated/mldsa-wasm.ts`. Only then does the
    committed module hold the new bytes.
-5. Run `npx vitest run --dir test wasm-high-water`. Investigate any
-   difference between the measured high-water marks and the bounds, and any
-   nonzero byte left in the stack. The digest test in `npm test` fails until
-   step 6.
+5. Run `npx vitest run --dir test --reporter=default wasm-high-water`. The
+   reporter Vitest picks for coding agents hides the warnings of passing
+   tests. Investigate every warning: a measured high-water mark below its
+   bound, or a nonzero byte left in the stack. The digest test in
+   `npm test` fails until step 6.
 6. Update this record and `AUDITED_SHA256`, and commit. Then run `npm test`
    and reproduce the bytes with `npm run verify:wasm`.
 7. Run the full vector suite and the release gates on the new digest.

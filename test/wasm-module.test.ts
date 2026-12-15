@@ -117,13 +117,7 @@ function syntheticModule({
   const section = (id: number, content: number[]) => [id, ...uleb(content.length), ...content];
   const i32 = (value: number) => [0x41, ...sleb(value), 0x0b];
 
-  const functions =
-    functionNames ??
-    ["44", "65", "87"].flatMap((level) =>
-      ["keypair_internal", "signature_internal", "verify_internal"].map(
-        (fn) => `mldsa${level}_${fn}`,
-      ),
-    );
+  const functions = functionNames ?? ENTRY_POINTS;
   const globals = { __stack_low: stackLow, __stack_high: stackHigh, __heap_base: heapBase };
   const exports = [
     ...functions.map((fn, index) => [...name(fn), 0x00, index]),
@@ -301,11 +295,7 @@ describe("checkModule", () => {
     const functionNames = [
       "mldsa44_keypair_internal,function mldsa44_signature_internal",
       "mldsa44_verify_internal",
-      ...["65", "87"].flatMap((level) =>
-        ["keypair_internal", "signature_internal", "verify_internal"].map(
-          (fn) => `mldsa${level}_${fn}`,
-        ),
-      ),
+      ...ENTRY_POINTS.filter((name) => !name.startsWith("mldsa44_")),
     ];
 
     expect(() => checkModule(syntheticModule({ functionNames }))).toThrow(/^exports are \[/);
