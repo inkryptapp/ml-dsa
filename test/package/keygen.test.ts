@@ -8,9 +8,8 @@ import { EXPORT_NAMES, freshPackage } from "./load.ts";
 
 const installed = await freshPackage();
 
-const keyGenCases = loadPinnedInventory().applicable.flatMap((vector) =>
-  vector.kind === "acvp-keygen" ? [vector] : [],
-);
+const { applicable } = loadPinnedInventory();
+const keyGenCases = applicable.flatMap((vector) => (vector.kind === "acvp-keygen" ? [vector] : []));
 
 describe.for(PARAMETER_SETS)("%s keygen", (name) => {
   const set = installed[EXPORT_NAMES[name]];
@@ -26,7 +25,7 @@ describe.for(PARAMETER_SETS)("%s keygen", (name) => {
   });
 });
 
-const zeroSeedCases = loadPinnedInventory().applicable.flatMap((vector) =>
+const zeroSeedCases = applicable.flatMap((vector) =>
   vector.kind === "wycheproof-sign-seed" &&
   vector.publicKey !== null &&
   vector.privateSeed.length === 32 &&

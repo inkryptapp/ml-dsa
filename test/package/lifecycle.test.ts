@@ -40,6 +40,11 @@ function expectWorking(exports: Package, set: ParameterSet): void {
   expect(keygenOf(exports, set)(seed)).toEqual(publicKey);
 }
 
+/** Compares whole memory ranges; `toEqual` visits each byte in JavaScript, which is slow. */
+function sameBytes(actual: Uint8Array | undefined, expected: Uint8Array | undefined): boolean {
+  return actual !== undefined && expected !== undefined && Buffer.compare(actual, expected) === 0;
+}
+
 /** Fills the promised wipe ranges with nonzero bytes and returns a checker for them. */
 function prefill(instance: Observed): () => void {
   const { memory, stackLow, stackHigh, heapBase, messageSlot } = instance;
@@ -51,8 +56,8 @@ function prefill(instance: Observed): () => void {
   return () => {
     expect(memory.subarray(stackLow, stackHigh).every((byte) => byte === 0)).toBe(true);
     expect(memory.subarray(heapBase, messageSlot).every((byte) => byte === 0)).toBe(true);
-    expect(memory.slice(stackHigh, heapBase)).toEqual(staticData);
-    expect(memory.slice(messageSlot)).toEqual(beyond);
+    expect(sameBytes(memory.subarray(stackHigh, heapBase), staticData)).toBe(true);
+    expect(sameBytes(memory.subarray(messageSlot), beyond)).toBe(true);
   };
 }
 
@@ -191,7 +196,7 @@ describe("initialization", () => {
       const { seed } = knownAnswer("ML-DSA-44");
 
       expect(() => exports.mlDsa44.keygen(seed)).toThrow(Error);
-      expect(interception.instances[0]?.memory).toEqual(untouched);
+      expect(sameBytes(interception.instances[0]?.memory, untouched)).toBe(true);
       delete interception.hooks.exports;
       expectWorking(exports, "ML-DSA-44");
 

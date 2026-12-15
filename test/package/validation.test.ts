@@ -1,32 +1,21 @@
 import { runInNewContext } from "node:vm";
 
-import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import { PARAMETER_SETS } from "../inventory/model.ts";
 import { EXPORT_NAMES, freshPackage } from "./load.ts";
+import { type Interception, intercept } from "./private.ts";
 
-// A spread copy would miss the non-enumerable constructors, so name each replaced member.
-const original = { Module: WebAssembly.Module, Instance: WebAssembly.Instance };
-afterEach(() => Object.assign(WebAssembly, original));
-afterAll(() => {
-  expect(WebAssembly.Module).toBe(original.Module);
-  expect(WebAssembly.Instance).toBe(original.Instance);
-});
+// No test here may reach WebAssembly, so they can share one uninitialized package.
+const installed = await freshPackage();
 
-/** Counts compilations and instantiations without changing them. */
-function countWebAssembly(): { compiled: number; instantiated: number } {
-  const counts = { compiled: 0, instantiated: 0 };
-  Object.assign(WebAssembly, {
-    Module: function Module(bytes: BufferSource) {
-      counts.compiled += 1;
-      return new original.Module(bytes);
-    },
-    Instance: function Instance(module: WebAssembly.Module, imports?: WebAssembly.Imports) {
-      counts.instantiated += 1;
-      return new original.Instance(module, imports);
+/** Makes any compilation fail, so that a defect cannot initialize the shared package. */
+function blockWebAssembly(): Interception {
+  return intercept({
+    beforeCompile: () => {
+      throw new Error("unexpected WebAssembly compilation");
     },
   });
-  return counts;
 }
 
 function detachedView(length: number): Uint8Array {
@@ -81,29 +70,32 @@ const WRONG_LENGTH: readonly (readonly [string, () => Uint8Array])[] = [
   ["33 bytes", () => new Uint8Array(33).fill(1)],
   ["a 31-byte slice of a longer buffer", () => new Uint8Array(64).fill(1).subarray(1, 32)],
   ["a 64-byte Buffer", () => Buffer.alloc(64, 1)],
+  [
+    "a 33-byte view that claims 32 bytes",
+    () => Object.defineProperty(new Uint8Array(33).fill(1), "byteLength", { value: 32 }),
+  ],
 ];
 
 describe.for(PARAMETER_SETS)("%s keygen validation", (name) => {
-  test.for(WRONG_TYPE)("throws TypeError for %s before compiling WebAssembly", async ([, make]) => {
-    const counts = countWebAssembly();
-    const { keygen } = (await freshPackage())[EXPORT_NAMES[name]];
+  test.for(WRONG_TYPE)("throws TypeError for %s before compiling WebAssembly", ([, make]) => {
+    const { compiled, instances } = blockWebAssembly();
+    const { keygen } = installed[EXPORT_NAMES[name]];
 
     // Reflect.apply passes inputs of the wrong type without a type assertion.
     expect(() => Reflect.apply(keygen, undefined, [make()])).toThrow(TypeError);
-    expect(counts).toEqual({ compiled: 0, instantiated: 0 });
+    expect(compiled).toHaveLength(0);
+    expect(instances).toHaveLength(0);
   });
 
-  test.for(WRONG_LENGTH)(
-    "throws RangeError for %s before compiling WebAssembly",
-    async ([, make]) => {
-      const counts = countWebAssembly();
-      const { keygen } = (await freshPackage())[EXPORT_NAMES[name]];
-      const seed = make();
-      const before = seed.slice();
+  test.for(WRONG_LENGTH)("throws RangeError for %s before compiling WebAssembly", ([, make]) => {
+    const { compiled, instances } = blockWebAssembly();
+    const { keygen } = installed[EXPORT_NAMES[name]];
+    const seed = make();
+    const before = seed.slice();
 
-      expect(() => keygen(seed)).toThrow(RangeError);
-      expect(seed).toEqual(before);
-      expect(counts).toEqual({ compiled: 0, instantiated: 0 });
-    },
-  );
+    expect(() => keygen(seed)).toThrow(RangeError);
+    expect(seed).toEqual(before);
+    expect(compiled).toHaveLength(0);
+    expect(instances).toHaveLength(0);
+  });
 });
