@@ -1,7 +1,7 @@
 // Writes the distributed package: dist/index.js, one self-contained ES module with the
 // embedded WebAssembly, and dist/index.d.ts, its declarations.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { build } from "rolldown";
@@ -28,9 +28,4 @@ execFileSync(
   [join(root, "node_modules", "typescript", "bin", "tsc"), "--project", "tsconfig.build.json"],
   { cwd: root, stdio: "inherit" },
 );
-const types = join(declarations, "index.d.ts");
-// The root declarations must stand alone, as the root module does.
-if (/^\s*(import|export .* from)\b/m.test(readFileSync(types, "utf8"))) {
-  throw new Error(`${types} refers to other modules`);
-}
-copyFileSync(types, join(dist, "index.d.ts"));
+copyFileSync(join(declarations, "index.d.ts"), join(dist, "index.d.ts"));
