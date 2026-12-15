@@ -45,11 +45,12 @@ export default function setup(project: TestProject) {
   // The shell finds npm.cmd on Windows but splits paths with spaces, so the command lines hold
   // none: the destination goes through the environment and the tarballs are relative.
   //
-  // npm 10 still runs `prepare` with --ignore-scripts. The variable keeps it from rewriting the
-  // shared Git hooks. Running it in the background keeps its output out of the JSON on stdout.
+  // npm 10 still runs `prepare` with --ignore-scripts. GIT_CONFIG keeps it from changing the
+  // clone's Git configuration. Running it in the background keeps its output out of the JSON on
+  // stdout.
   const tarballs = tarballNames(
     run("npm pack --json --ignore-scripts --foreground-scripts=false", root, {
-      SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1",
+      GIT_CONFIG: join(work, "gitconfig"),
       npm_config_pack_destination: work,
     }),
   );

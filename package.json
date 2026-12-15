@@ -28,7 +28,7 @@
     "test": "vitest run --dir test",
     "build:wasm": "node scripts/wasm/main.ts build",
     "verify:wasm": "node scripts/wasm/main.ts verify",
-    "prepare": "simple-git-hooks",
+    "prepare": "git config core.hooksPath .githooks",
     "check:pr-title": "commitlint"
   },
   "devDependencies": {
@@ -40,12 +40,8 @@
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "rolldown": "1.4.0",
-    "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
-  },
-  "simple-git-hooks": {
-    "pre-commit": "node_modules/.bin/lint-staged"
   },
   "lint-staged": {
     "*": [
