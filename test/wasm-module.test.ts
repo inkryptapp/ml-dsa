@@ -1,6 +1,12 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
-import { MEMORY_PAGES, STACK_SIZE, WORKSPACE_SLOTS, checkModule } from "../scripts/wasm/module.ts";
+import {
+  ENTRY_POINTS,
+  MEMORY_PAGES,
+  STACK_SIZE,
+  WORKSPACE_SLOTS,
+  checkModule,
+} from "../scripts/wasm/module.ts";
 import { mldsaWasmBase64 } from "../src/generated/mldsa-wasm.ts";
 
 describe("committed WebAssembly module", () => {
@@ -48,6 +54,12 @@ describe("WORKSPACE_SLOTS", () => {
 interface Synthetic {
   stackLow?: number;
   stackHigh?: number;
+  /** Initial value of global 0, the stack pointer. */
+  stackPointer?: number;
+  /** Makes global 0 immutable, so the module has no stack pointer there. */
+  constantStackPointer?: boolean;
+  /** Adds a start section that names the first function. */
+  start?: boolean;
   heapBase?: number;
   segments?: readonly { offset: number; length: number; memory?: number }[];
   memories?: number;
@@ -67,6 +79,9 @@ const HEAP_BASE = STACK_SIZE + 1_232;
 function syntheticModule({
   stackLow = 0,
   stackHigh = STACK_SIZE,
+  stackPointer = stackHigh,
+  constantStackPointer = false,
+  start = false,
   heapBase = HEAP_BASE,
   segments = [{ offset: STACK_SIZE, length: STATIC_BYTES }],
   memories = 1,
@@ -102,18 +117,12 @@ function syntheticModule({
   const section = (id: number, content: number[]) => [id, ...uleb(content.length), ...content];
   const i32 = (value: number) => [0x41, ...sleb(value), 0x0b];
 
-  const functions =
-    functionNames ??
-    ["44", "65", "87"].flatMap((level) =>
-      ["keypair_internal", "signature_internal", "verify_internal"].map(
-        (fn) => `mldsa${level}_${fn}`,
-      ),
-    );
+  const functions = functionNames ?? ENTRY_POINTS;
   const globals = { __stack_low: stackLow, __stack_high: stackHigh, __heap_base: heapBase };
   const exports = [
     ...functions.map((fn, index) => [...name(fn), 0x00, index]),
     [...name("memory"), 0x02, 0],
-    ...Object.keys(globals).map((global, index) => [...name(global), 0x03, index]),
+    ...Object.keys(globals).map((global, index) => [...name(global), 0x03, index + 1]),
     ...(extraExport === undefined ? [] : [[...name(extraExport), 0x00, 0]]),
   ];
   return Uint8Array.from([
@@ -124,8 +133,15 @@ function syntheticModule({
       ...(paddedMemoryCount ? [0x80 | memories, 0x00] : uleb(memories)),
       ...Array.from({ length: memories }, () => [0x01, ...uleb(pages), ...uleb(maxPages)]).flat(),
     ]),
-    ...section(6, vector(Object.values(globals).map((value) => [0x7f, 0x00, ...i32(value)]))),
+    ...section(
+      6,
+      vector([
+        [0x7f, constantStackPointer ? 0x00 : 0x01, ...i32(stackPointer)],
+        ...Object.values(globals).map((value) => [0x7f, 0x00, ...i32(value)]),
+      ]),
+    ),
     ...section(7, vector(exports)),
+    ...(start ? section(8, [0]) : []),
     ...section(10, vector(functions.map(() => [2, 0x00, 0x0b]))),
     ...section(
       11,
@@ -149,6 +165,14 @@ describe("checkModule", () => {
       stackHigh: STACK_SIZE,
       heapBase: HEAP_BASE,
     });
+  });
+
+  test("reports the function index of each exported entry point", () => {
+    const functionNames = [...ENTRY_POINTS].reverse();
+
+    expect(checkModule(syntheticModule({ functionNames })).entryPoints).toEqual(
+      Object.fromEntries(functionNames.map((name, index) => [name, index])),
+    );
   });
 
   test("rejects a stack placed after static data", () => {
@@ -185,6 +209,32 @@ describe("checkModule", () => {
     expect(() => checkModule(module)).toThrow(
       `__stack_high ${STACK_SIZE} is not below __heap_base ${STACK_SIZE}`,
     );
+  });
+
+  test("rejects a stack pointer that does not start at __stack_high", () => {
+    const module = syntheticModule({ stackPointer: STACK_SIZE - 16 });
+
+    expect(() => checkModule(module)).toThrow(
+      `stack pointer starts at ${STACK_SIZE - 16}, not at __stack_high ${STACK_SIZE}`,
+    );
+  });
+
+  test("rejects a module whose first global is not a mutable stack pointer", () => {
+    expect(() => checkModule(syntheticModule({ constantStackPointer: true }))).toThrow(
+      `stack pointer starts at undefined, not at __stack_high ${STACK_SIZE}`,
+    );
+  });
+
+  test("rejects a start function without running it", () => {
+    const instantiate = vi.spyOn(WebAssembly, "Instance");
+    try {
+      expect(() => checkModule(syntheticModule({ start: true }))).toThrow(
+        "module has a start function",
+      );
+      expect(instantiate).not.toHaveBeenCalled();
+    } finally {
+      instantiate.mockRestore();
+    }
   });
 
   test("rejects a stack whose top is not 16-byte aligned", () => {
@@ -245,11 +295,7 @@ describe("checkModule", () => {
     const functionNames = [
       "mldsa44_keypair_internal,function mldsa44_signature_internal",
       "mldsa44_verify_internal",
-      ...["65", "87"].flatMap((level) =>
-        ["keypair_internal", "signature_internal", "verify_internal"].map(
-          (fn) => `mldsa${level}_${fn}`,
-        ),
-      ),
+      ...ENTRY_POINTS.filter((name) => !name.startsWith("mldsa44_")),
     ];
 
     expect(() => checkModule(syntheticModule({ functionNames }))).toThrow(/^exports are \[/);

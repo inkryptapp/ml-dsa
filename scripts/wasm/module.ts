@@ -18,7 +18,8 @@ export const TOOL_VERSIONS = [
 export const REFERENCE_PATH = "src/generated/mldsa-wasm.ts";
 
 export const PAGE_BYTES = 65_536;
-// Candidate size pending the final stack audit; see docs/wasm-build.md.
+// At least twice the audited worst-case stack use; checkStack in stack.ts enforces the margin.
+// MEMORY_PAGES is the smallest page count that holds the workspace of the actual link.
 export const STACK_SIZE = 262_144;
 export const MEMORY_PAGES = 21;
 
@@ -29,12 +30,13 @@ import { WORKSPACE_SLOTS } from "../../src/workspace.ts";
 /** Workspace bytes through the message slot at full capacity, including padding. */
 const WORKSPACE_BYTES = Math.max(...WORKSPACE_SLOTS.map((slot) => slot.offset + slot.capacity));
 
+/** The nine exported functions, by parameter set. */
+export const ENTRY_POINTS: readonly string[] = ["44", "65", "87"].flatMap((level) =>
+  ["keypair_internal", "signature_internal", "verify_internal"].map((fn) => `mldsa${level}_${fn}`),
+);
+
 const EXPORTS = [
-  ...["44", "65", "87"].flatMap((level) =>
-    ["keypair_internal", "signature_internal", "verify_internal"].map(
-      (fn) => `function mldsa${level}_${fn}`,
-    ),
-  ),
+  ...ENTRY_POINTS.map((name) => `function ${name}`),
   "memory memory",
   "global __stack_low",
   "global __stack_high",
@@ -43,6 +45,8 @@ const EXPORTS = [
 
 export interface Layout {
   sha256: string;
+  /** Function index of each exported function, by export name. */
+  entryPoints: Record<string, number>;
   pages: number;
   stackLow: number;
   stackHigh: number;
@@ -53,13 +57,32 @@ export interface Layout {
 
 export const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
+interface Sections {
+  /**
+   * Initial value of global 0 when it is a mutable i32 with a constant initializer. wasm-ld
+   * makes the stack pointer the first global.
+   */
+  stackPointer: number | undefined;
+  hasStart: boolean;
+  /** Function index of each exported function, by export name. */
+  functionExports: Record<string, number>;
+  /** Memory range of each data segment. */
+  segments: (readonly [start: number, end: number])[];
+}
+
 /**
- * Returns the memory range of each data segment. Throws for a module with more than one
- * defined memory, so every segment initializes the exported memory, and for a segment the
- * layout cannot place: passive, or with an offset other than a single `i32.const`. The module must
- * already validate, so the reader does not bounds-check.
+ * Reads the layout facts that the WebAssembly API does not expose. Throws for a module with
+ * more than one defined memory, so every segment initializes the exported memory, and for a
+ * segment the layout cannot place: passive, or with an offset other than a single `i32.const`.
+ * The module must already validate, so the reader does not bounds-check.
  */
-function dataSegments(bytes: Uint8Array): (readonly [start: number, end: number])[] {
+function readSections(bytes: Uint8Array): Sections {
+  const sections: Sections = {
+    stackPointer: undefined,
+    hasStart: false,
+    functionExports: {},
+    segments: [],
+  };
   let at = 8;
   const leb = (signed: boolean): number => {
     let value = 0;
@@ -84,11 +107,37 @@ function dataSegments(bytes: Uint8Array): (readonly [start: number, end: number]
       at = end;
       continue;
     }
+    if (id === 6) {
+      const end = at + size;
+      const mutableI32 = leb(false) > 0 && bytes[at++] === 0x7f && bytes[at++] === 0x01;
+      if (mutableI32 && bytes[at++] === 0x41) {
+        const value = leb(true);
+        sections.stackPointer = bytes[at] === 0x0b ? value : undefined;
+      }
+      at = end;
+      continue;
+    }
+    if (id === 7) {
+      const end = at + size;
+      for (let remaining = leb(false); remaining > 0; remaining--) {
+        const nameBytes = leb(false);
+        const name = Buffer.from(bytes.subarray(at, at + nameBytes)).toString("utf8");
+        at += nameBytes;
+        const kind = bytes[at++];
+        const index = leb(false);
+        if (kind === 0) {
+          sections.functionExports[name] = index;
+        }
+      }
+      at = end;
+      continue;
+    }
     if (id !== 11) {
+      sections.hasStart ||= id === 8;
       at += size;
       continue;
     }
-    return Array.from({ length: leb(false) }, (_, index) => {
+    sections.segments = Array.from({ length: leb(false) }, (_, index) => {
       const flags = leb(false);
       if (flags === 2) {
         leb(false);
@@ -105,12 +154,13 @@ function dataSegments(bytes: Uint8Array): (readonly [start: number, end: number]
       return [start, start + length] as const;
     });
   }
-  return [];
+  return sections;
 }
 
 /**
  * Instantiates the module without imports and checks its exports and memory layout: fixed
- * unshared memory, a 16-byte-aligned stack first from address 0, all static data between
+ * unshared memory, a 16-byte-aligned stack first from address 0 with the stack pointer at its
+ * top and no start function to move it, all static data between
  * `__stack_high` and `__heap_base`, then the workspace slots at full capacity within the fixed
  * pages. Every rebuild and the tests of the committed module run these checks.
  */
@@ -138,6 +188,9 @@ export function checkModule(bytes: Uint8Array<ArrayBuffer>): Layout {
     exports.length === EXPORTS.length && exports.every((entry, index) => entry === EXPORTS[index]),
     `exports are [${exports.join(", ")}], expected [${EXPORTS.join(", ")}]`,
   );
+  // Instantiation would run a start function, so reject one first.
+  const { stackPointer, hasStart, functionExports, segments } = readSections(bytes);
+  check(!hasStart, "module has a start function");
   if (problems.length > 0) {
     throw new Error(problems.join("\n"));
   }
@@ -181,7 +234,11 @@ export function checkModule(bytes: Uint8Array<ArrayBuffer>): Layout {
     `stack is ${stackHigh - stackLow} bytes, expected ${STACK_SIZE}`,
   );
   check(stackHigh < heapBase, `__stack_high ${stackHigh} is not below __heap_base ${heapBase}`);
-  dataSegments(bytes).forEach(([start, end], index) => {
+  check(
+    stackPointer === stackHigh,
+    `stack pointer starts at ${stackPointer}, not at __stack_high ${stackHigh}`,
+  );
+  segments.forEach(([start, end], index) => {
     check(
       stackHigh <= start && end <= heapBase,
       `data segment ${index} at [${start}, ${end}) is outside [${stackHigh}, ${heapBase})`,
@@ -202,6 +259,7 @@ export function checkModule(bytes: Uint8Array<ArrayBuffer>): Layout {
 
   return {
     sha256: sha256(bytes),
+    entryPoints: functionExports,
     pages,
     stackLow,
     stackHigh,
