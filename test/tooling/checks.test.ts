@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -78,7 +79,7 @@ function read(project: string, path: string): string {
   return readFileSync(join(project, path), "utf8");
 }
 
-// Each test spawns npm and Git several times, and the tests run concurrently,
+// Each test spawns pnpm and Git several times, and the tests run concurrently,
 // so a loaded CI runner can exceed Vitest's 5-second default.
 const timeout = 30_000;
 
@@ -89,6 +90,10 @@ afterAll(() => {
     rmSync(project, { recursive: true, force: true });
   }
 });
+
+function linkTools(project: string): void {
+  symlinkSync(join(repoRoot, "node_modules"), join(project, "node_modules"), "dir");
+}
 
 /**
  * Creates a committed Git repository with this repository's top-level
@@ -108,9 +113,11 @@ async function createProject(files: Record<string, string>): Promise<string> {
       copyFileSync(join(repoRoot, path), join(project, path));
     }
   }
-  symlinkSync(join(repoRoot, "node_modules"), join(project, "node_modules"), "dir");
+  linkTools(project);
   write(project, files);
   await git(project, "init", "--quiet", "--initial-branch=main");
+  // .gitignore matches only a node_modules directory, not the link to it.
+  write(project, { ".git/info/exclude": "node_modules\n" });
   await git(project, "add", "--all");
   await git(project, "commit", "--quiet", "--no-verify", "--message=chore: create fixture");
   return project;
@@ -128,7 +135,7 @@ describe.concurrent("read-only checks", { timeout }, () => {
   it("pass on a clean tree without rewriting it", async () => {
     const project = await createProject({ "src/index.ts": cleanSource });
 
-    const result = await run(project, "npm", ["run", "check"]);
+    const result = await run(project, "pnpm", ["run", "check"]);
 
     expect(result.status, result.output).toBe(0);
     expect(await git(project, "status", "--porcelain")).toBe("");
@@ -183,8 +190,8 @@ describe.concurrent("read-only checks", { timeout }, () => {
   ])("fail on $violation without rewriting the tree", async ({ script, source }) => {
     const project = await createProject({ "src/index.ts": source });
 
-    expect((await run(project, "npm", ["run", script])).status).not.toBe(0);
-    expect((await run(project, "npm", ["run", "check"])).status).not.toBe(0);
+    expect((await run(project, "pnpm", ["run", script])).status).not.toBe(0);
+    expect((await run(project, "pnpm", ["run", "check"])).status).not.toBe(0);
     expect(await git(project, "status", "--porcelain")).toBe("");
     expect(read(project, "src/index.ts")).toBe(source);
   });
@@ -195,7 +202,7 @@ describe.concurrent("read-only checks", { timeout }, () => {
       "src/types.d.ts": "export declare const key: UndeclaredKey;\n",
     });
 
-    expect((await run(project, "npm", ["run", "typecheck"])).status).not.toBe(0);
+    expect((await run(project, "pnpm", ["run", "typecheck"])).status).not.toBe(0);
   });
 
   it("accept a type assertion carrying a justified exception", async () => {
@@ -207,7 +214,7 @@ describe.concurrent("read-only checks", { timeout }, () => {
 `,
     });
 
-    const result = await run(project, "npm", ["run", "check"]);
+    const result = await run(project, "pnpm", ["run", "check"]);
 
     expect(result.status, result.output).toBe(0);
   });
@@ -221,7 +228,7 @@ describe.concurrent("read-only checks", { timeout }, () => {
       "test/vectors/acvp/vectors.json": unformatted,
     });
 
-    const result = await run(project, "npm", ["run", "check"]);
+    const result = await run(project, "pnpm", ["run", "check"]);
 
     expect(result.status, result.output).toBe(0);
     expect(read(project, "test/vectors/acvp/vectors.json")).toBe(unformatted);
@@ -231,7 +238,7 @@ describe.concurrent("read-only checks", { timeout }, () => {
 describe.concurrent("pre-commit hook", { timeout }, () => {
   async function createHookedProject(files: Record<string, string>): Promise<string> {
     const project = await createProject(files);
-    const install = await run(project, "npx", ["simple-git-hooks"]);
+    const install = await run(project, "pnpm", ["exec", "simple-git-hooks"]);
     expect(install.status, install.output).toBe(0);
     return project;
   }
@@ -300,11 +307,31 @@ describe.concurrent("pre-commit hook", { timeout }, () => {
 
     expect(await git(project, "show", "HEAD:test/vectors/acvp/vectors.json")).toBe(vectors);
   });
+
+  it("stops a commit in a linked worktree until its tools are installed", async () => {
+    const project = await createHookedProject({ "src/index.ts": cleanSource });
+    const worktree = join(project, "linked");
+    await git(project, "worktree", "add", "--quiet", "-b", "linked", worktree);
+    write(worktree, { "src/index.ts": `${cleanSource}export const ready = 1;\n` });
+    await git(worktree, "add", "src/index.ts");
+    const head = await git(worktree, "rev-parse", "HEAD");
+
+    const blocked = await run(worktree, "git", ["commit", "--quiet", "--message=feat: add ready"]);
+
+    expect(blocked.status, blocked.output).not.toBe(0);
+    expect(await git(worktree, "rev-parse", "HEAD")).toBe(head);
+    expect(existsSync(join(worktree, "node_modules"))).toBe(false);
+
+    linkTools(worktree);
+    await git(worktree, "commit", "--quiet", "--message=feat: add ready");
+
+    expect(await git(worktree, "rev-parse", "HEAD")).not.toBe(head);
+  });
 });
 
 describe.concurrent("pull request title check", { timeout }, () => {
   function checkTitle(title: string): Promise<Result> {
-    return run(repoRoot, "npm", ["run", "--silent", "check:pr-title"], title);
+    return run(repoRoot, "pnpm", ["run", "--silent", "check:pr-title"], title);
   }
 
   it.each([

@@ -1,0 +1,7 @@
+allowBuilds:
+  fsevents: false
+  simple-git-hooks: false
+
+# `pnpm run` and `pnpm exec` must not install dependencies on their own. Rebuilding the WebAssembly
+# module needs none, and an install through a symlinked `node_modules` rewrites the link's target.
+verifyDepsBeforeRun: false

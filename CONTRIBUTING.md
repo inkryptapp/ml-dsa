@@ -2,27 +2,31 @@
 
 ## Set up
 
-Develop with Node.js 22.22.1 or later and the npm version bundled with it. The pinned lint-staged in the pre-commit hook needs 22.22.1, Vitest needs 22.12, and the WebAssembly scripts run TypeScript directly, which needs 22.18. The `engines` field stays at `>=22` because it describes what consumers of the package need, not what development needs.
+Develop with Node.js 22.22.1 or later and [pnpm](https://pnpm.io/installation) 10 or later. The `packageManager` field in `package.json` pins the exact version, and pnpm downloads and runs that version when another one is installed. The pinned lint-staged in the pre-commit hook needs 22.22.1, Vitest needs 22.12, and the WebAssembly scripts run TypeScript directly, which needs 22.18. The `engines` field stays at `>=22` because it describes what consumers of the package need, not what development needs.
 
 ```sh
-npm ci
+pnpm install
 ```
 
-`npm ci` installs the exact development tools pinned in `package-lock.json` and installs the pre-commit hook through the `prepare` script. The package has no runtime dependencies. Add tools to `devDependencies` only, with an exact version.
+`pnpm install` installs the exact development tools pinned in `pnpm-lock.yaml` and installs the pre-commit hook through the `prepare` script. The package has no runtime dependencies. Add tools to `devDependencies` only, with an exact version.
 
-Each Git worktree needs its own `npm ci`. The hook is shared by all worktrees of a clone and stops a commit when it cannot find the local tools.
+`pnpm-workspace.yaml` lists the dependencies whose build scripts must not run. `pnpm install` fails when another dependency has a build script. Review the script, then add the package to `allowBuilds`. CI installs with `--ignore-scripts`, which skips this check.
+
+Each Git worktree needs its own `pnpm install`. The hook is shared by all worktrees of a clone and stops a commit when the worktree has no local tools. `pnpm run` does not install missing dependencies.
+
+pnpm is for development only. The package tests pack with `npm pack` and install the tarball with `npm install`, because the release uses npm and applications may. Use the npm version bundled with Node.js.
 
 ## Run the checks
 
-| Command                  | What it checks                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| `npm run check`          | Runs `lint`, `format:check` and `typecheck`. CI runs this command.                 |
-| `npm run lint`           | oxlint, with warnings treated as errors.                                           |
-| `npm run format:check`   | oxfmt, without writing files.                                                      |
-| `npm run typecheck`      | Strict TypeScript, without emitting files.                                         |
-| `npm run format`         | Formats the whole tree in place.                                                   |
-| `npm run check:pr-title` | Checks a pull request title read from standard input against Conventional Commits. |
-| `npm test`               | Runs the Vitest suite, including the checks of the committed WebAssembly module.   |
+| Command                   | What it checks                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `pnpm run check`          | Runs `lint`, `format:check` and `typecheck`. CI runs this command.                 |
+| `pnpm run lint`           | oxlint, with warnings treated as errors.                                           |
+| `pnpm run format:check`   | oxfmt, without writing files.                                                      |
+| `pnpm run typecheck`      | Strict TypeScript, without emitting files.                                         |
+| `pnpm run format`         | Formats the whole tree in place.                                                   |
+| `pnpm run check:pr-title` | Checks a pull request title read from standard input against Conventional Commits. |
+| `pnpm test`               | Runs the Vitest suite, including the checks of the committed WebAssembly module.   |
 
 The checks never modify files. CI fails if they leave the worktree changed.
 
@@ -32,8 +36,8 @@ Ordinary TypeScript work uses the committed module in `src/generated/` and needs
 
 ```sh
 git submodule update --init vendor/mldsa-native
-npm run verify:wasm   # rebuild and require byte-identical output; never writes the reference
-npm run build:wasm    # rebuild and rewrite src/generated/mldsa-wasm.ts
+pnpm run verify:wasm   # rebuild and require byte-identical output; never writes the reference
+pnpm run build:wasm    # rebuild and rewrite src/generated/mldsa-wasm.ts
 ```
 
 [docs/wasm-build.md](docs/wasm-build.md) records the toolchain, flags, memory layout and the checks every rebuild passes.
@@ -42,12 +46,12 @@ npm run build:wasm    # rebuild and rewrite src/generated/mldsa-wasm.ts
 
 Every pull request and push to `main` runs these workflows:
 
-| Workflow                         | What it runs                                                             |
-| -------------------------------- | ------------------------------------------------------------------------ |
-| `.github/workflows/ci.yml`       | `npm run check`, then confirms the worktree is unchanged.                |
-| `.github/workflows/test.yml`     | `npm test` on Node.js 22 and the current active LTS release.             |
-| `.github/workflows/wasm.yml`     | `npm run verify:wasm` with the submodule checked out.                    |
-| `.github/workflows/pr-title.yml` | `npm run check:pr-title` on the pull request title (pull requests only). |
+| Workflow                         | What it runs                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `.github/workflows/ci.yml`       | `pnpm run check`, then confirms the worktree is unchanged.                                                   |
+| `.github/workflows/test.yml`     | `pnpm test` on Node.js 22 and the current active LTS release.                                                |
+| `.github/workflows/wasm.yml`     | `node scripts/wasm/main.ts verify` with the submodule checked out and no development dependencies installed. |
+| `.github/workflows/pr-title.yml` | `pnpm run check:pr-title` on the pull request title (pull requests only).                                    |
 
 The checks enforce these rules:
 
@@ -77,7 +81,7 @@ Write commit messages in [Conventional Commits](https://www.conventionalcommits.
 - Give the pull request a Conventional Commits title, such as `feat: verify ML-DSA-87 signatures`. A CI check validates it, and the maintainer squash-merges with that title as the commit message. To check a title locally:
 
   ```sh
-  printf '%s\n' 'feat: verify ML-DSA-87 signatures' | npm run check:pr-title
+  printf '%s\n' 'feat: verify ML-DSA-87 signatures' | pnpm run check:pr-title
   ```
 
 All checks must pass before a pull request can merge.

@@ -69,7 +69,7 @@ describe("verify:wasm comparison", () => {
     const path = referenceFile(renderReference(rebuilt).replace("Do not edit.", "Edited."));
 
     expect(verifyUnchanged(path)).toThrow(
-      /differs from the generated text; run npm run build:wasm/,
+      /differs from the generated text; run pnpm run build:wasm/,
     );
   });
 
