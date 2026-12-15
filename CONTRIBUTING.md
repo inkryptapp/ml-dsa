@@ -8,11 +8,11 @@ Develop with Node.js 22.22.1 or later and [pnpm](https://pnpm.io/installation) 1
 pnpm install
 ```
 
-`pnpm install` installs the exact development tools pinned in `pnpm-lock.yaml` and installs the pre-commit hook through the `prepare` script. The package has no runtime dependencies. Add tools to `devDependencies` only, with an exact version.
+`pnpm install` installs the exact development tools pinned in `pnpm-lock.yaml` and runs the `prepare` script, which points Git's `core.hooksPath` at the committed hooks in `.githooks/`. The package has no runtime dependencies. Add tools to `devDependencies` only, with an exact version.
 
 `pnpm-workspace.yaml` lists the dependencies whose build scripts must not run. `pnpm install` fails when another dependency has a build script. Review the script, then add the package to `allowBuilds`. CI installs with `--ignore-scripts`, which skips this check.
 
-Each Git worktree needs its own `pnpm install`. The hook is shared by all worktrees of a clone and stops a commit when the worktree has no local tools. `pnpm run` does not install missing dependencies.
+Each Git worktree needs its own `pnpm install`. The `core.hooksPath` setting is shared by all worktrees of a clone, and each worktree runs its own version of the hook. The hook stops a commit when the worktree has no local tools. Git runs no hook in a worktree whose branch has no `.githooks/`. `pnpm run` does not install missing dependencies.
 
 pnpm is for development only. The package tests pack with `npm pack` and install the tarball with `npm install`, because the release uses npm and applications may. Use the npm version bundled with Node.js.
 
@@ -70,7 +70,7 @@ The checks enforce these rules:
 
 ## Commit
 
-The pre-commit hook runs lint-staged on staged files only. It applies oxlint's safe fixes, formats with oxfmt and re-stages the result. Unstaged changes in the same files are hidden during the run and restored afterwards. If a problem has no safe fix, the commit stops so you can fix it by hand.
+The pre-commit hook, `.githooks/pre-commit`, runs lint-staged on staged files only. It applies oxlint's safe fixes, formats with oxfmt and re-stages the result. Unstaged changes in the same files are hidden during the run and restored afterwards. If a problem has no safe fix, the commit stops so you can fix it by hand.
 
 Write commit messages in [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) format.
 

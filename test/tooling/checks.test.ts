@@ -97,7 +97,7 @@ function linkTools(project: string): void {
 
 /**
  * Creates a committed Git repository with this repository's top-level
- * configuration, its installed tooling and the given files.
+ * configuration, its hooks, its installed tooling and the given files.
  */
 async function createProject(files: Record<string, string>): Promise<string> {
   const project = mkdtempSync(join(tmpdir(), "ml-dsa-tooling-"));
@@ -109,7 +109,8 @@ async function createProject(files: Record<string, string>): Promise<string> {
     "--exclude-standard",
   ]);
   for (const path of tracked.output.split("\n")) {
-    if (path !== "" && !path.includes("/")) {
+    if (path !== "" && (!path.includes("/") || path.startsWith(".githooks/"))) {
+      mkdirSync(dirname(join(project, path)), { recursive: true });
       copyFileSync(join(repoRoot, path), join(project, path));
     }
   }
@@ -238,8 +239,8 @@ describe.concurrent("read-only checks", { timeout }, () => {
 describe.concurrent("pre-commit hook", { timeout }, () => {
   async function createHookedProject(files: Record<string, string>): Promise<string> {
     const project = await createProject(files);
-    const install = await run(project, "pnpm", ["exec", "simple-git-hooks"]);
-    expect(install.status, install.output).toBe(0);
+    const prepare = await run(project, "pnpm", ["run", "prepare"]);
+    expect(prepare.status, prepare.output).toBe(0);
     return project;
   }
 
@@ -326,6 +327,20 @@ describe.concurrent("pre-commit hook", { timeout }, () => {
     await git(worktree, "commit", "--quiet", "--message=feat: add ready");
 
     expect(await git(worktree, "rev-parse", "HEAD")).not.toBe(head);
+  });
+
+  it("runs the hook version of the worktree that commits", async () => {
+    const project = await createHookedProject({ "src/index.ts": cleanSource });
+    const worktree = join(project, "linked");
+    await git(project, "worktree", "add", "--quiet", "-b", "linked", worktree);
+    linkTools(worktree);
+    write(worktree, { ".githooks/pre-commit": "#!/bin/sh\nexit 1\n" });
+
+    const linked = await run(worktree, "git", ["commit", "--allow-empty", "--message=test: link"]);
+    const main = await run(project, "git", ["commit", "--allow-empty", "--message=test: main"]);
+
+    expect(linked.status, linked.output).not.toBe(0);
+    expect(main.status, main.output).toBe(0);
   });
 });
 

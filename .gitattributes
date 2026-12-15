@@ -3,3 +3,5 @@ test/vectors/** -text -diff linguist-vendored
 # Keep the handwritten provenance and notices reviewable.
 test/vectors/*/provenance.json text diff -linguist-vendored
 test/vectors/*/README.md text diff -linguist-vendored
+# A CRLF checkout would break the hook's shebang.
+.githooks/* text eol=lf
