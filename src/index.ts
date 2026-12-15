@@ -1,5 +1,5 @@
 import { type Level, inWorkspace } from "./runtime.ts";
-import { workspaceSlot } from "./workspace.ts";
+import { WORKSPACE } from "./workspace.ts";
 
 /** One ML-DSA parameter set. The operations do not depend on `this`. */
 export interface MlDsa {
@@ -20,10 +20,6 @@ export interface MlDsa {
    */
   readonly keygen: (seed: Uint8Array) => Uint8Array<ArrayBuffer>;
 }
-
-const SEED = workspaceSlot("seed");
-const PUBLIC_KEY = workspaceSlot("public key");
-const SECRET_KEY = workspaceSlot("expanded secret key");
 
 // Intrinsic accessors read internal slots, so they work across realms and ignore overrides.
 function accessor(target: object, key: PropertyKey): (value: unknown) => unknown {
@@ -87,15 +83,12 @@ function parameterSet<PublicKeyBytes extends number, SignatureBytes extends numb
       if (byteLength(seed, "seed") !== 32) {
         throw new RangeError("seed must be 32 bytes long");
       }
-      return inWorkspace(0, ({ bytes, workspaceStart, call, keypair }) => {
-        const publicKey = workspaceStart + PUBLIC_KEY.offset;
-        bytes.set(seed, workspaceStart + SEED.offset);
-        const result = call(
-          keypair[level],
-          publicKey,
-          workspaceStart + SECRET_KEY.offset,
-          workspaceStart + SEED.offset,
-        );
+      return inWorkspace(0, ({ bytes, workspaceStart, keypair }) => {
+        const publicKey = workspaceStart + WORKSPACE["public key"].offset;
+        const secretKey = workspaceStart + WORKSPACE["expanded secret key"].offset;
+        const seedCopy = workspaceStart + WORKSPACE.seed.offset;
+        bytes.set(seed, seedCopy);
+        const result = keypair[level](publicKey, secretKey, seedCopy);
         if (result !== 0) {
           throw new Error(`${name} key generation failed with error ${String(result)}`);
         }

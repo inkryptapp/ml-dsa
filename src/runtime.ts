@@ -2,33 +2,27 @@
 // Decisions 3-5). Every layout fact comes from the instantiated module and is checked with
 // exact integer arithmetic before any input is copied or any address is passed to C.
 import { mldsaWasmBase64 } from "./generated/mldsa-wasm.ts";
-import { WORKSPACE_SLOTS, workspaceSlot } from "./workspace.ts";
+import { WORKSPACE, WORKSPACE_SLOTS } from "./workspace.ts";
 
 export type Level = "44" | "65" | "87";
+/** A WebAssembly export that retires its instance when it throws. */
 type Export = (...args: number[]) => unknown;
 
-interface Instance {
+/** What an operation may use inside the workspace. */
+export interface Workspace {
   /** The whole linear memory. It never grows, so the view stays attached. */
   readonly bytes: Uint8Array<ArrayBuffer>;
+  /** Address of the first workspace slot; every slot address is this plus its offset. */
+  readonly workspaceStart: number;
+  readonly keypair: Readonly<Record<Level, Export>>;
+}
+
+interface Instance extends Workspace {
   readonly stackLow: number;
   readonly stackHigh: number;
   readonly heapBase: number;
-  /** Address of the first workspace slot; every slot address is this plus its offset. */
-  readonly workspaceStart: number;
-  readonly keypair: Readonly<Record<Level, Export>>;
 }
 
-/** What an operation may do inside the workspace. */
-export interface Workspace {
-  readonly bytes: Uint8Array<ArrayBuffer>;
-  /** Address of the first workspace slot; every slot address is this plus its offset. */
-  readonly workspaceStart: number;
-  /** Calls a WebAssembly export; if it throws, the instance is retired after cleanup. */
-  readonly call: (fn: Export, ...args: number[]) => unknown;
-  readonly keypair: Readonly<Record<Level, Export>>;
-}
-
-const MESSAGE = workspaceSlot("message");
 const WASM32_BYTES = 2 ** 32;
 
 let compiled: WebAssembly.Module | undefined;
@@ -59,9 +53,17 @@ function instantiate(module: WebAssembly.Module): Instance {
   const keypair = (level: Level): Export => {
     const name = `mldsa${level}_keypair_internal`;
     const fn = exports[name];
-    return typeof fn === "function"
-      ? (...args: number[]): unknown => fn(...args)
-      : fail(`export ${name} is not a function`);
+    if (typeof fn !== "function") {
+      fail(`export ${name} is not a function`);
+    }
+    return (...args) => {
+      try {
+        return fn(...args);
+      } catch (error) {
+        active = undefined;
+        throw error;
+      }
+    };
   };
 
   const { memory } = exports;
@@ -114,28 +116,20 @@ function instance(): Instance {
 
 /**
  * Clears the whole C stack and the workspace from `__heap_base` through every fixed slot up to
- * the message slot plus `messageLength`. Retires the instance if an export threw or the wipe
- * fails; a failed wipe always throws, keeping any earlier exception.
+ * the message slot plus `messageLength`. A failed wipe retires the instance and always throws,
+ * keeping any earlier exception.
  */
-function release(
-  current: Instance,
-  messageLength: number,
-  exportThrew: boolean,
-  earlier: readonly unknown[],
-): void {
+function release(current: Instance, messageLength: number, earlier: readonly unknown[]): void {
   try {
     current.bytes.fill(0, current.stackLow, current.stackHigh);
     current.bytes.fill(
       0,
       current.heapBase,
-      current.workspaceStart + MESSAGE.offset + messageLength,
+      current.workspaceStart + WORKSPACE.message.offset + messageLength,
     );
   } catch (error) {
     active = undefined;
     throw new AggregateError([...earlier, error], "ML-DSA workspace cleanup failed");
-  }
-  if (exportThrew) {
-    active = undefined;
   }
 }
 
@@ -145,26 +139,13 @@ function release(
  */
 export function inWorkspace<T>(messageLength: number, operation: (workspace: Workspace) => T): T {
   const current = instance();
-  let exportThrew = false;
   const earlier: unknown[] = [];
   try {
-    return operation({
-      bytes: current.bytes,
-      workspaceStart: current.workspaceStart,
-      call: (fn, ...args) => {
-        try {
-          return fn(...args);
-        } catch (error) {
-          exportThrew = true;
-          throw error;
-        }
-      },
-      keypair: current.keypair,
-    });
+    return operation(current);
   } catch (error) {
     earlier.push(error);
     throw error;
   } finally {
-    release(current, messageLength, exportThrew, earlier);
+    release(current, messageLength, earlier);
   }
 }

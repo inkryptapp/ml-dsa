@@ -5,7 +5,7 @@
 // Nothing here ships in the package.
 import { afterEach } from "vitest";
 
-import { workspaceSlot } from "../../src/workspace.ts";
+import { WORKSPACE } from "../../src/workspace.ts";
 
 export interface Observed {
   /** The real exports; tests call nothing through them. */
@@ -48,8 +48,6 @@ afterEach(() => {
   }
 });
 
-const MESSAGE = workspaceSlot("message");
-
 function observe(exports: WebAssembly.Exports): Observed {
   const address = (name: string): number => {
     const global = exports[name];
@@ -69,7 +67,7 @@ function observe(exports: WebAssembly.Exports): Observed {
     stackLow: address("__stack_low"),
     stackHigh: address("__stack_high"),
     heapBase,
-    messageSlot: Math.ceil(heapBase / 16) * 16 + MESSAGE.offset,
+    messageSlot: Math.ceil(heapBase / 16) * 16 + WORKSPACE.message.offset,
   };
 }
 
