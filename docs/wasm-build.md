@@ -41,11 +41,11 @@ earlier versions of the record.
 
 ## Commands
 
-| Command               | Effect                                                                                                            |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `npm run verify:wasm` | Rebuilds the module and fails unless it is byte-identical to the committed reference. Never writes the reference. |
-| `npm run build:wasm`  | Rebuilds the module and rewrites `src/generated/mldsa-wasm.ts`.                                                   |
-| `npm test`            | Checks the committed module without Docker: imports, exports, memory layout, digest and measured stack use.       |
+| Command                | Effect                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `pnpm run verify:wasm` | Rebuilds the module and fails unless it is byte-identical to the committed reference. Never writes the reference. |
+| `pnpm run build:wasm`  | Rebuilds the module and rewrites `src/generated/mldsa-wasm.ts`.                                                   |
+| `pnpm test`            | Checks the committed module without Docker: imports, exports, memory layout, digest and measured stack use.       |
 
 Both rebuild commands run `scripts/wasm/main.ts`, which:
 
@@ -188,8 +188,8 @@ workspace end of the actual link.
 This audit covers the module with SHA-256
 `ec782fa2475020a3c35eae4669ab58f40416f3864b5468f12072883f33203238`, built from
 the source pin, image, tools and flags recorded above. `AUDITED_SHA256` in
-`scripts/wasm/stack.ts` holds the digest. `npm test` fails when the
-committed module has another one, and `npm run verify:wasm` fails when the
+`scripts/wasm/stack.ts` holds the digest. `pnpm test` fails when the
+committed module has another one, and `pnpm run verify:wasm` fails when the
 rebuilt module does.
 
 The audit sets the stack and memory sizes and reviews the build. It does not
@@ -391,7 +391,7 @@ buffers it is given.
 
 ### Runtime high-water marks
 
-`test/wasm-high-water.test.ts` runs in `npm test`. It instantiates the
+`test/wasm-high-water.test.ts` runs in `pnpm test`. It instantiates the
 committed module directly, without the package runtime, an instrumented build
 or extra exports. It places the inputs in the workspace slots and makes each
 call twice with the same arguments:
@@ -468,20 +468,20 @@ measurement, with 300 random seeds per set, gave the same values.
   requires `MEMORY_PAGES` to be the smallest count that holds the workspace.
 - The audit changed neither size, so the module bytes are those of the
   candidate build. The static analysis and the measurements above ran on
-  these final bytes, and `npm run verify:wasm` reproduces them.
+  these final bytes, and `pnpm run verify:wasm` reproduces them.
 
 ### Repeating the audit
 
 Repeat the audit for every change to the upstream pin, the image digest or
 tool versions, the compiler or linker flags and defines, `STACK_SIZE`,
 `MEMORY_PAGES`, the workspace slots or the exports. Any such change that
-alters the module fails `npm run verify:wasm` and the digest test.
+alters the module fails `pnpm run verify:wasm` and the digest test.
 
 1. Review the upstream changes between the old and the new pin, including
    licenses, `ct.h` and the allocation macros. Compare the Clang major and
    the optimization level with upstream's `ct-tests.yml` at the new pin.
    Stop for a new decision if the pairing is absent.
-2. Run `npm run build:wasm`. It prints the frames and the worst-case path of
+2. Run `pnpm run build:wasm`. It prints the frames and the worst-case path of
    each entry point. It fails, without writing the reference, when a bound
    differs from `STACK_BOUNDS` or the analysis meets a shape it does not
    accept. Review the printed paths and the new shape before you change
@@ -490,16 +490,16 @@ alters the module fails `npm run verify:wasm` and the digest test.
    16-byte-aligned size of at least twice the peak and set `MEMORY_PAGES` to
    the count `checkModule` reports.
 4. Commit the changes to `scripts/wasm`, because a rebuild requires clean
-   build inputs. Run `npm run build:wasm` again and repeat from step 2 until
+   build inputs. Run `pnpm run build:wasm` again and repeat from step 2 until
    it passes and writes `src/generated/mldsa-wasm.ts`. Only then does the
    committed module hold the new bytes.
-5. Run `npx vitest run --dir test --reporter=default wasm-high-water`. The
-   reporter Vitest picks for coding agents hides the warnings of passing
+5. Run `pnpm exec vitest run --dir test --reporter=default wasm-high-water`.
+   The reporter Vitest picks for coding agents hides the warnings of passing
    tests. Investigate every warning: a measured high-water mark below its
    bound, or a nonzero byte left in the stack. The digest test in
-   `npm test` fails until step 6.
-6. Update this record and `AUDITED_SHA256`, and commit. Then run `npm test`
-   and reproduce the bytes with `npm run verify:wasm`.
+   `pnpm test` fails until step 6.
+6. Update this record and `AUDITED_SHA256`, and commit. Then run `pnpm test`
+   and reproduce the bytes with `pnpm run verify:wasm`.
 7. Run the full vector suite and the release gates on the new digest.
 
 ## Reproducing on arm64 macOS

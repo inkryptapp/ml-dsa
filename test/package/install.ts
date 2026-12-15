@@ -1,6 +1,6 @@
 // Builds the package, packs it with `npm pack` and installs the tarball into a fresh consumer
 // project once per test run. Package tests load only what that consumer installed.
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,15 +17,8 @@ declare module "vitest" {
 }
 
 const root = join(import.meta.dirname, "..", "..");
-// `npm test` names its CLI script in npm_execpath. Node.js runs it without a shell, which would
-// split paths with spaces on Windows.
-const npmCli = process.env["npm_execpath"];
-// npm 10 runs `prepare` even with --ignore-scripts; keep it from rewriting the shared Git hooks.
-const env = { ...process.env, SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1" };
-const npm = (args: readonly string[], cwd: string): string =>
-  npmCli === undefined
-    ? execFileSync("npm", args, { cwd, env, encoding: "utf8" })
-    : execFileSync(process.execPath, [npmCli, ...args], { cwd, env, encoding: "utf8" });
+const run = (command: string, cwd: string, env: NodeJS.ProcessEnv = {}): string =>
+  execSync(command, { cwd, env: { ...process.env, ...env }, encoding: "utf8" });
 
 /** Reads the tarball file names from what `npm pack --json` prints. */
 function tarballNames(output: string): string[] {
@@ -48,22 +41,18 @@ function tarballNames(output: string): string[] {
 
 export default function setup(project: TestProject) {
   const work = mkdtempSync(join(tmpdir(), "ml-dsa-package-"));
-  npm(["run", "--silent", "build"], root);
-  // npm 10 still runs `prepare` with --ignore-scripts, and `npm pack` runs scripts in the
-  // foreground by default, so their output would land in the JSON on stdout.
+  execFileSync(process.execPath, [join(root, "scripts", "package", "build.ts")], { cwd: root });
+  // The shell finds npm.cmd on Windows but splits paths with spaces, so the command lines hold
+  // none: the destination goes through the environment and the tarballs are relative.
+  //
+  // npm 10 still runs `prepare` with --ignore-scripts. The variable keeps it from rewriting the
+  // shared Git hooks. Running it in the background keeps its output out of the JSON on stdout.
   const tarballs = tarballNames(
-    npm(
-      [
-        "pack",
-        "--json",
-        "--ignore-scripts",
-        "--foreground-scripts=false",
-        "--pack-destination",
-        work,
-      ],
-      root,
-    ),
-  ).map((filename) => join(work, filename));
+    run("npm pack --json --ignore-scripts --foreground-scripts=false", root, {
+      SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1",
+      npm_config_pack_destination: work,
+    }),
+  );
 
   const consumerDir = join(work, "consumer");
   mkdirSync(consumerDir);
@@ -71,10 +60,8 @@ export default function setup(project: TestProject) {
     join(consumerDir, "package.json"),
     JSON.stringify({ name: "consumer", private: true, type: "module" }),
   );
-  npm(
-    ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--no-package-lock", ...tarballs],
-    consumerDir,
-  );
+  const specs = tarballs.map((filename) => `../${filename}`).join(" ");
+  run(`npm install --ignore-scripts --no-audit --no-fund --no-package-lock ${specs}`, consumerDir);
 
   // Node.js resolves the bare specifier from the consumer, as an application would.
   const entryUrl = execFileSync(
