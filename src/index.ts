@@ -1,5 +1,24 @@
-import { type Level, inWorkspace } from "./runtime.ts";
+import { type Level, type Workspace, inWorkspace } from "./runtime.ts";
 import { WORKSPACE } from "./workspace.ts";
+
+/**
+ * The inputs of one signature, as own properties. Each is a Uint8Array over an attached,
+ * fixed-length, non-shared ArrayBuffer. The package never modifies their bytes.
+ */
+export interface SignOptions {
+  /** The 32-byte seed of the key pair. */
+  readonly seed: Uint8Array;
+  /** The message, at most 1,048,575 bytes. */
+  readonly message: Uint8Array;
+  /**
+   * 32 cryptographically random bytes, generated for this signature alone and independently of the
+   * seed. The package rejects all zeros to catch an unfilled buffer, and cannot detect reused or
+   * predictable bytes.
+   */
+  readonly randomness: Uint8Array;
+  /** The ML-DSA context, at most 255 bytes. Defaults to the empty context. */
+  readonly context?: Uint8Array | undefined;
+}
 
 /** One ML-DSA parameter set. The operations do not depend on `this`. */
 export interface MlDsa {
@@ -11,6 +30,16 @@ export interface MlDsa {
   readonly publicKeyBytes: number;
   /** Length of a raw signature. */
   readonly signatureBytes: number;
+  /**
+   * Signs a message with pure, hedged ML-DSA and returns the raw signature (FIPS 204 sigEncode).
+   *
+   * @throws {TypeError} If `options` lacks an own required property, inherits `context`, has an
+   *   unknown property or holds a value of the wrong type, or if `randomness` is all zeros.
+   * @throws {RangeError} If `seed` or `randomness` is not 32 bytes long, or if `message` or
+   *   `context` is too long.
+   * @throws {Error} If key expansion or signing fails.
+   */
+  readonly sign: (options: SignOptions) => Uint8Array<ArrayBuffer>;
   /**
    * Derives the raw public key (FIPS 204 pkEncode) from a 32-byte seed.
    *
@@ -65,6 +94,58 @@ function byteLength(value: unknown, name: string): number {
   return length;
 }
 
+/**
+ * Checks the own properties of an options object without reading their values. Throws a
+ * TypeError for a missing required property, an inherited `context` or an unknown enumerable key.
+ */
+function checkOptions(options: unknown, required: readonly string[]): void {
+  if (typeof options !== "object" || options === null) {
+    throw new TypeError("options must be an object");
+  }
+  for (const key of required) {
+    if (!Object.hasOwn(options, key)) {
+      throw new TypeError(`options must have an own ${key} property`);
+    }
+  }
+  if ("context" in options && !Object.hasOwn(options, "context")) {
+    throw new TypeError("options must not inherit context");
+  }
+  for (const key of Object.keys(options)) {
+    if (key !== "context" && !required.includes(key)) {
+      throw new TypeError(`unknown option ${key}`);
+    }
+  }
+}
+
+function checkMessageLengths(messageLength: number, contextLength: number): void {
+  if (messageLength > WORKSPACE.message.capacity) {
+    throw new RangeError(`message must be at most ${WORKSPACE.message.capacity} bytes long`);
+  }
+  if (contextLength > 255) {
+    throw new RangeError("context must be at most 255 bytes long");
+  }
+}
+
+/**
+ * Copies the message and the pure ML-DSA domain separation prefix to their slots. Returns the C
+ * arguments m, mlen, pre and prelen. The lengths are the results of `byteLength`.
+ */
+function writeMessage(
+  { bytes, workspaceStart }: Workspace,
+  message: Uint8Array,
+  messageLength: number,
+  context: Uint8Array,
+  contextLength: number,
+): readonly [m: number, mlen: number, pre: number, prelen: number] {
+  const messageCopy = workspaceStart + WORKSPACE.message.offset;
+  const prefix = workspaceStart + WORKSPACE["domain separation prefix"].offset;
+  bytes[prefix] = 0;
+  bytes[prefix + 1] = contextLength;
+  bytes.set(context, prefix + 2);
+  bytes.set(message, messageCopy);
+  return [messageCopy, messageLength, prefix, 2 + contextLength];
+}
+
 function parameterSet<PublicKeyBytes extends number, SignatureBytes extends number>(
   level: Level,
   publicKeyBytes: PublicKeyBytes,
@@ -79,16 +160,65 @@ function parameterSet<PublicKeyBytes extends number, SignatureBytes extends numb
     randomnessBytes: 32,
     publicKeyBytes,
     signatureBytes,
+    sign: (options) => {
+      checkOptions(options, ["seed", "message", "randomness"]);
+      const { seed, message, randomness, context = new Uint8Array() } = options;
+      const seedLength = byteLength(seed, "seed");
+      const randomnessLength = byteLength(randomness, "randomness");
+      const messageLength = byteLength(message, "message");
+      const contextLength = byteLength(context, "context");
+      if (seedLength !== 32) {
+        throw new RangeError("seed must be 32 bytes long");
+      }
+      if (randomnessLength !== 32) {
+        throw new RangeError("randomness must be 32 bytes long");
+      }
+      checkMessageLengths(messageLength, contextLength);
+      // Visits all 32 bytes without an early exit, so that only the aggregate decides.
+      let combined = 0;
+      for (let index = 0; index < 32; index++) {
+        combined |= randomness[index] ?? 0;
+      }
+      if (combined === 0) {
+        throw new TypeError("randomness must not be all zeros");
+      }
+      return inWorkspace(messageLength, (workspace) => {
+        const { bytes, workspaceStart, call } = workspace;
+        const publicKey = workspaceStart + WORKSPACE["public key"].offset;
+        const secretKey = workspaceStart + WORKSPACE["expanded secret key"].offset;
+        const seedCopy = workspaceStart + WORKSPACE.seed.offset;
+        const randomnessCopy = workspaceStart + WORKSPACE["signing randomness"].offset;
+        const signature = workspaceStart + WORKSPACE.signature.offset;
+        bytes.set(seed, seedCopy);
+        const expanded = call(`mldsa${level}_keypair_internal`, publicKey, secretKey, seedCopy);
+        if (expanded !== 0) {
+          throw new Error(`${name} key expansion failed with error ${String(expanded)}`);
+        }
+        bytes.set(randomness, randomnessCopy);
+        const signed = call(
+          `mldsa${level}_signature_internal`,
+          signature,
+          ...writeMessage(workspace, message, messageLength, context, contextLength),
+          randomnessCopy,
+          secretKey,
+          0, // externalmu: the message slot holds the message, not μ.
+        );
+        if (signed !== 0) {
+          throw new Error(`${name} signing failed with error ${String(signed)}`);
+        }
+        return bytes.slice(signature, signature + signatureBytes);
+      });
+    },
     keygen: (seed) => {
       if (byteLength(seed, "seed") !== 32) {
         throw new RangeError("seed must be 32 bytes long");
       }
-      return inWorkspace(0, ({ bytes, workspaceStart, keypair }) => {
+      return inWorkspace(0, ({ bytes, workspaceStart, call }) => {
         const publicKey = workspaceStart + WORKSPACE["public key"].offset;
         const secretKey = workspaceStart + WORKSPACE["expanded secret key"].offset;
         const seedCopy = workspaceStart + WORKSPACE.seed.offset;
         bytes.set(seed, seedCopy);
-        const result = keypair[level](publicKey, secretKey, seedCopy);
+        const result = call(`mldsa${level}_keypair_internal`, publicKey, secretKey, seedCopy);
         if (result !== 0) {
           throw new Error(`${name} key generation failed with error ${String(result)}`);
         }

@@ -130,3 +130,40 @@ export function thrownBy(run: () => unknown): unknown {
   }
   throw new Error("expected an exception");
 }
+
+/** Makes any compilation fail, so that a defect cannot initialize the shared package. */
+export function blockWebAssembly(): Interception {
+  return intercept({
+    beforeCompile: () => {
+      throw new Error("unexpected WebAssembly compilation");
+    },
+  });
+}
+
+/** Compares whole memory ranges; `toEqual` visits each byte in JavaScript, which is slow. */
+export function sameBytes(
+  actual: Uint8Array | undefined,
+  expected: Uint8Array | undefined,
+): boolean {
+  return actual !== undefined && expected !== undefined && Buffer.compare(actual, expected) === 0;
+}
+
+/**
+ * Fills the promised wipe ranges of an operation on `messageLength` message bytes with nonzero
+ * bytes. Returns a check that they are zero and that nothing else in memory changed.
+ */
+export function prefill(instance: Observed, messageLength = 0): () => void {
+  const { memory, stackLow, stackHigh, heapBase, messageSlot } = instance;
+  const end = messageSlot + messageLength;
+  memory.fill(0xa5, stackLow, stackHigh);
+  memory.fill(0xa5, heapBase, end);
+  memory.fill(0x5a, end);
+  const staticData = memory.slice(stackHigh, heapBase);
+  const beyond = memory.slice(end);
+  return () => {
+    expect(memory.subarray(stackLow, stackHigh).every((byte) => byte === 0)).toBe(true);
+    expect(memory.subarray(heapBase, end).every((byte) => byte === 0)).toBe(true);
+    expect(sameBytes(memory.subarray(stackHigh, heapBase), staticData)).toBe(true);
+    expect(sameBytes(memory.subarray(end), beyond)).toBe(true);
+  };
+}

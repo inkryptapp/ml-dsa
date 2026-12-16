@@ -6,7 +6,15 @@ import { mldsaWasmBase64 } from "../../src/generated/mldsa-wasm.ts";
 import { loadPinnedInventory } from "../inventory/inventory.ts";
 import { PARAMETER_SETS, type ParameterSet } from "../inventory/model.ts";
 import { EXPORT_NAMES, type Package, freshPackage } from "./load.ts";
-import { type Observed, failCleanup, intercept, thrownBy, withExports } from "./private.ts";
+import {
+  type Observed,
+  failCleanup,
+  intercept,
+  prefill,
+  sameBytes,
+  thrownBy,
+  withExports,
+} from "./private.ts";
 
 const KEYPAIR = {
   "ML-DSA-44": "mldsa44_keypair_internal",
@@ -38,27 +46,6 @@ function keygenOf(exports: Package, set: ParameterSet): (seed: Uint8Array) => Ui
 function expectWorking(exports: Package, set: ParameterSet): void {
   const { seed, publicKey } = knownAnswer(set);
   expect(keygenOf(exports, set)(seed)).toEqual(publicKey);
-}
-
-/** Compares whole memory ranges; `toEqual` visits each byte in JavaScript, which is slow. */
-function sameBytes(actual: Uint8Array | undefined, expected: Uint8Array | undefined): boolean {
-  return actual !== undefined && expected !== undefined && Buffer.compare(actual, expected) === 0;
-}
-
-/** Fills the promised wipe ranges with nonzero bytes and returns a checker for them. */
-function prefill(instance: Observed): () => void {
-  const { memory, stackLow, stackHigh, heapBase, messageSlot } = instance;
-  memory.fill(0xa5, stackLow, stackHigh);
-  memory.fill(0xa5, heapBase, messageSlot);
-  memory.fill(0x5a, messageSlot);
-  const staticData = memory.slice(stackHigh, heapBase);
-  const beyond = memory.slice(messageSlot);
-  return () => {
-    expect(memory.subarray(stackLow, stackHigh).every((byte) => byte === 0)).toBe(true);
-    expect(memory.subarray(heapBase, messageSlot).every((byte) => byte === 0)).toBe(true);
-    expect(sameBytes(memory.subarray(stackHigh, heapBase), staticData)).toBe(true);
-    expect(sameBytes(memory.subarray(messageSlot), beyond)).toBe(true);
-  };
 }
 
 describe("initialization", () => {
