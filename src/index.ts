@@ -1,4 +1,4 @@
-import { type Level, inWorkspace } from "./runtime.ts";
+import { type Level, type Workspace, inWorkspace } from "./runtime.ts";
 import { WORKSPACE } from "./workspace.ts";
 
 /** One ML-DSA parameter set. The operations do not depend on `this`. */
@@ -19,6 +19,28 @@ export interface MlDsa {
    * @throws {RangeError} If `seed` is not 32 bytes long.
    */
   readonly keygen: (seed: Uint8Array) => Uint8Array<ArrayBuffer>;
+  /**
+   * Verifies a raw pure ML-DSA signature from hedged or deterministic signing. Returns `false` if
+   * the signature is invalid or if the public key or the signature has the wrong length.
+   *
+   * @throws {TypeError} If an option is missing, inherited or unknown, or is not a Uint8Array over
+   *   an attached, fixed-length, non-shared ArrayBuffer.
+   * @throws {RangeError} If `message` or `context` is too long.
+   * @throws {Error} If verification fails to run. This says nothing about the signature.
+   */
+  readonly verify: (options: VerifyOptions) => boolean;
+}
+
+/** The input of `verify`. Every option must be an own property. */
+export interface VerifyOptions {
+  /** Raw public key (FIPS 204 pkEncode). */
+  readonly publicKey: Uint8Array;
+  /** The signed message, at most 1,048,575 bytes. */
+  readonly message: Uint8Array;
+  /** Raw signature (FIPS 204 sigEncode). */
+  readonly signature: Uint8Array;
+  /** ML-DSA context, at most 255 bytes. Omitted and `undefined` mean the empty context. */
+  readonly context?: Uint8Array | undefined;
 }
 
 // Intrinsic accessors read internal slots, so they work across realms and ignore overrides.
@@ -65,6 +87,58 @@ function byteLength(value: unknown, name: string): number {
   return length;
 }
 
+/**
+ * Checks the own properties of an options object without reading their values. Throws a
+ * TypeError for a missing required property, an inherited `context` or an unknown enumerable key.
+ */
+function checkOptions(options: unknown, required: readonly string[]): void {
+  if (typeof options !== "object" || options === null) {
+    throw new TypeError("options must be an object");
+  }
+  for (const key of required) {
+    if (!Object.hasOwn(options, key)) {
+      throw new TypeError(`options must have an own ${key} property`);
+    }
+  }
+  if ("context" in options && !Object.hasOwn(options, "context")) {
+    throw new TypeError("options must not inherit context");
+  }
+  for (const key of Object.keys(options)) {
+    if (key !== "context" && !required.includes(key)) {
+      throw new TypeError(`unknown option ${key}`);
+    }
+  }
+}
+
+function checkMessageLengths(messageLength: number, contextLength: number): void {
+  if (messageLength > WORKSPACE.message.capacity) {
+    throw new RangeError(`message must be at most ${WORKSPACE.message.capacity} bytes long`);
+  }
+  if (contextLength > 255) {
+    throw new RangeError("context must be at most 255 bytes long");
+  }
+}
+
+/**
+ * Copies the message and the pure ML-DSA domain separation prefix to their slots. Returns the C
+ * arguments m, mlen, pre and prelen. The lengths are the results of `byteLength`.
+ */
+function writeMessage(
+  { bytes, workspaceStart }: Workspace,
+  message: Uint8Array,
+  messageLength: number,
+  context: Uint8Array,
+  contextLength: number,
+): readonly [m: number, mlen: number, pre: number, prelen: number] {
+  const messageCopy = workspaceStart + WORKSPACE.message.offset;
+  const prefix = workspaceStart + WORKSPACE["domain separation prefix"].offset;
+  bytes[prefix] = 0;
+  bytes[prefix + 1] = contextLength;
+  bytes.set(context, prefix + 2);
+  bytes.set(message, messageCopy);
+  return [messageCopy, messageLength, prefix, 2 + contextLength];
+}
+
 function parameterSet<PublicKeyBytes extends number, SignatureBytes extends number>(
   level: Level,
   publicKeyBytes: PublicKeyBytes,
@@ -83,16 +157,50 @@ function parameterSet<PublicKeyBytes extends number, SignatureBytes extends numb
       if (byteLength(seed, "seed") !== 32) {
         throw new RangeError("seed must be 32 bytes long");
       }
-      return inWorkspace(0, ({ bytes, workspaceStart, keypair }) => {
+      return inWorkspace(0, ({ bytes, workspaceStart, call }) => {
         const publicKey = workspaceStart + WORKSPACE["public key"].offset;
         const secretKey = workspaceStart + WORKSPACE["expanded secret key"].offset;
         const seedCopy = workspaceStart + WORKSPACE.seed.offset;
         bytes.set(seed, seedCopy);
-        const result = keypair[level](publicKey, secretKey, seedCopy);
+        const result = call(`mldsa${level}_keypair_internal`, publicKey, secretKey, seedCopy);
         if (result !== 0) {
           throw new Error(`${name} key generation failed with error ${String(result)}`);
         }
         return bytes.slice(publicKey, publicKey + publicKeyBytes);
+      });
+    },
+    verify: (options) => {
+      checkOptions(options, ["publicKey", "message", "signature"]);
+      const { publicKey, message, signature, context = new Uint8Array() } = options;
+      const publicKeyLength = byteLength(publicKey, "publicKey");
+      const messageLength = byteLength(message, "message");
+      const signatureLength = byteLength(signature, "signature");
+      const contextLength = byteLength(context, "context");
+      checkMessageLengths(messageLength, contextLength);
+      if (publicKeyLength !== publicKeyBytes || signatureLength !== signatureBytes) {
+        return false;
+      }
+      return inWorkspace(messageLength, (workspace) => {
+        const { bytes, workspaceStart, call } = workspace;
+        const publicKeyCopy = workspaceStart + WORKSPACE["public key"].offset;
+        const signatureCopy = workspaceStart + WORKSPACE.signature.offset;
+        bytes.set(publicKey, publicKeyCopy);
+        bytes.set(signature, signatureCopy);
+        const result = call(
+          `mldsa${level}_verify_internal`,
+          signatureCopy,
+          ...writeMessage(workspace, message, messageLength, context, contextLength),
+          publicKeyCopy,
+          0,
+        );
+        const MLD_ERR_INVALID_SIGNATURE = -6;
+        if (result === 0) {
+          return true;
+        }
+        if (result === MLD_ERR_INVALID_SIGNATURE) {
+          return false;
+        }
+        throw new Error(`${name} verification failed with error ${String(result)}`);
       });
     },
   };

@@ -8,6 +8,9 @@ const LENGTHS = {
   mlDsa87: { seedBytes: 32, randomnessBytes: 32, publicKeyBytes: 2592, signatureBytes: 4627 },
 } as const;
 
+/** Every member the public contract allows. The tests of each operation prove it exists. */
+const MEMBERS = [...Object.keys(LENGTHS.mlDsa44), "keygen", "sign", "verify"];
+
 // A spread copy would miss the non-enumerable constructors, so name each replaced member.
 const original = {
   Module: WebAssembly.Module,
@@ -45,14 +48,14 @@ describe("installed package", () => {
     expect(Object.keys(exports).sort()).toEqual(["mlDsa44", "mlDsa65", "mlDsa87"]);
   });
 
-  test("exposes the byte lengths and keygen only, without compiling WebAssembly", async () => {
+  test("exposes only the byte lengths and the operations, without compiling WebAssembly", async () => {
     blockWebAssembly();
     const exports = await freshPackage();
 
     for (const name of ["mlDsa44", "mlDsa65", "mlDsa87"] as const) {
       const lengths = LENGTHS[name];
       const set = exports[name];
-      expect(Object.keys(set).sort(), name).toEqual([...Object.keys(lengths), "keygen"].sort());
+      expect(MEMBERS, name).toEqual(expect.arrayContaining(Object.keys(set)));
       expect(set, name).toMatchObject(lengths);
     }
   });

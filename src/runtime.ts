@@ -5,8 +5,8 @@ import { mldsaWasmBase64 } from "./generated/mldsa-wasm.ts";
 import { WORKSPACE, WORKSPACE_SLOTS } from "./workspace.ts";
 
 export type Level = "44" | "65" | "87";
-/** A WebAssembly export that retires its instance when it throws. */
-type Export = (...args: number[]) => unknown;
+/** A C function that the module exports. */
+type CFunction = `mldsa${Level}_${"keypair" | "signature" | "verify"}_internal`;
 
 /** What an operation may use inside the workspace. */
 export interface Workspace {
@@ -14,7 +14,8 @@ export interface Workspace {
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** Address of the first workspace slot; every slot address is this plus its offset. */
   readonly workspaceStart: number;
-  readonly keypair: Readonly<Record<Level, Export>>;
+  /** Calls a C function and returns its result. The instance is retired if the function throws. */
+  readonly call: (name: CFunction, ...args: number[]) => unknown;
 }
 
 interface Instance extends Workspace {
@@ -50,20 +51,17 @@ function instantiate(module: WebAssembly.Module): Instance {
       ? value
       : fail(`export ${name} is not an address`);
   };
-  const keypair = (level: Level): Export => {
-    const name = `mldsa${level}_keypair_internal`;
+  const call = (name: CFunction, ...args: number[]): unknown => {
     const fn = exports[name];
     if (typeof fn !== "function") {
       fail(`export ${name} is not a function`);
     }
-    return (...args) => {
-      try {
-        return fn(...args);
-      } catch (error) {
-        active = undefined;
-        throw error;
-      }
-    };
+    try {
+      return fn(...args);
+    } catch (error) {
+      active = undefined;
+      throw error;
+    }
   };
 
   const { memory } = exports;
@@ -96,7 +94,7 @@ function instantiate(module: WebAssembly.Module): Instance {
     stackHigh,
     heapBase,
     workspaceStart,
-    keypair: { "44": keypair("44"), "65": keypair("65"), "87": keypair("87") },
+    call,
   };
 }
 
