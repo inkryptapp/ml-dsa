@@ -1,62 +1,25 @@
-import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { LIBRARIES, type Run, type Settings } from "../../scripts/benchmark/model.ts";
-import { runBenchmark } from "../../scripts/benchmark/run.ts";
-import { packedTarball } from "./fixtures.ts";
+import { LIBRARIES, type Run } from "../../scripts/benchmark/model.ts";
+import { SETTINGS, packedTarball, runDirectory, runInNode } from "./fixtures.ts";
 
 const root = join(import.meta.dirname, "..", "..");
-const SETTINGS: Settings = {
-  startupTrials: 2,
-  firstParameterSet: "ML-DSA-87",
-  warmupMs: 6,
-  batches: 2,
-  batchMs: 2,
-};
-
 let work: string;
 
 beforeAll(() => {
-  mkdirSync(join(root, ".tmp"), { recursive: true });
-  work = mkdtempSync(join(root, ".tmp", "benchmark-run-"));
+  work = runDirectory();
 });
 afterAll(() => rmSync(work, { recursive: true, force: true }));
-
-async function runInNode(name: string, tarball: string, settings: Settings): Promise<Run> {
-  const stand = join(work, "registry.tgz");
-  writeFileSync(stand, "12345");
-  return runBenchmark({
-    directory: join(work, name),
-    tarballs: { "ml-dsa": tarball, noble: stand, "mldsa-wasm": stand },
-    settings,
-    browser: {
-      name: "Node.js",
-      version: process.versions.node,
-      launchArguments: [],
-      open: (url) => {
-        const child = spawn(
-          process.execPath,
-          [join(import.meta.dirname, "browser.ts"), url, join(work, `${name}-browser`)],
-          {
-            stdio: "inherit",
-          },
-        );
-        return async () => void child.kill();
-      },
-    },
-    log: () => {},
-  });
-}
 
 describe("a run with tiny durations", { timeout: 120_000 }, () => {
   let run: Run;
   beforeAll(async () => {
-    run = await runInNode("sound", packedTarball(), SETTINGS);
+    run = await runInNode(work, "sound", packedTarball(), SETTINGS);
   }, 120_000);
 
   test("times the required workloads in a rotated library order", () => {
@@ -163,96 +126,5 @@ describe("a run with tiny durations", { timeout: 120_000 }, () => {
     for (const personal of [homedir(), tmpdir(), root, hostname()]) {
       expect(exported).not.toContain(personal);
     }
-  });
-});
-
-/** Packs ml-dsa with faults around the real operations, each in another parameter set. */
-function packFaultyTarball(): string {
-  const faulty = join(work, "faulty");
-  mkdirSync(faulty);
-  execFileSync("tar", ["-xzf", packedTarball(), "-C", faulty]);
-  const dist = join(faulty, "package", "dist");
-  renameSync(join(dist, "index.js"), join(dist, "real.js"));
-  writeFileSync(
-    join(dist, "index.js"),
-    `import * as real from "./real.js";
-let verifications = 0;
-const isBenchmarkSeed = (seed) => seed.every((byte, index) => byte === index);
-export const mlDsa44 = {
-  ...real.mlDsa44,
-  // The first call checks an altered signature. The second one is in the warm-up.
-  verify: (options) =>
-    real.mlDsa44.verify(options) ? (++verifications === 1 ? "yes" : true) : false,
-};
-export const mlDsa65 = {
-  ...real.mlDsa65,
-  keygen: (seed) => {
-    if (isBenchmarkSeed(seed)) {
-      throw new Error("no import");
-    }
-    return real.mlDsa65.keygen(seed);
-  },
-};
-export const mlDsa87 = {
-  ...real.mlDsa87,
-  keygen: (seed) => real.mlDsa87.keygen(seed).slice(isBenchmarkSeed(seed) ? 0 : 1),
-  sign: (options) => {
-    const signature = real.mlDsa87.sign(options);
-    signature[0] ^= options.message.length === 1_048_575 ? 1 : 0;
-    return signature;
-  },
-};
-`,
-  );
-  const tarball = join(work, "faulty.tgz");
-  execFileSync("tar", ["-czf", tarball, "-C", faulty, "package"]);
-  return tarball;
-}
-
-describe("a run with a faulty library", { timeout: 120_000 }, () => {
-  let run: Run;
-  beforeAll(async () => {
-    const settings = { ...SETTINGS, startupTrials: 1, warmupMs: 1, batches: 1, batchMs: 1 };
-    run = await runInNode("faulty-run", packFaultyTarball(), settings);
-  }, 120_000);
-
-  test("flags a startup trial whose key is malformed and keeps the others", () => {
-    expect(run.startup).toEqual([
-      { library: "ml-dsa", error: expect.stringContaining("publicKey") },
-      expect.objectContaining({ library: "noble", correct: true }),
-      expect.objectContaining({ library: "mldsa-wasm", correct: true }),
-    ]);
-  });
-
-  test("counts a verification in the warm-up that returned anything but true", () => {
-    const entry = run.warm.find(
-      ({ library, workload }) =>
-        library === "ml-dsa" &&
-        workload.parameterSet === "ML-DSA-44" &&
-        workload.operation === "verify",
-    );
-    expect(entry).toMatchObject({ warmup: { rejected: 1 }, batches: [{ correct: true }] });
-  });
-
-  test("measures key generation when only the import of the fixed seed fails", () => {
-    const results = run.warm.filter(
-      ({ library, workload }) => library === "ml-dsa" && workload.parameterSet === "ML-DSA-65",
-    );
-    expect(results.map((entry) => [entry.workload.operation, "error" in entry])).toEqual([
-      ["keygen", false],
-      ...Array.from({ length: 5 }, () => ["sign", true]),
-      ...Array.from({ length: 5 }, () => ["verify", true]),
-    ]);
-  });
-
-  test("records a memory phase with an incorrect signature as an error", () => {
-    expect(run.memory).toEqual([
-      { library: "ml-dsa", error: "Error: the warm-up gave an incorrect signature" },
-      expect.objectContaining({ library: "noble", wasmLinearCapacity: expect.any(Object) }),
-      expect.objectContaining({
-        library: "mldsa-wasm",
-        wasmLinearCapacity: expect.any(Number),
-      }),
-    ]);
   });
 });
