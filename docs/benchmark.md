@@ -52,7 +52,7 @@ These steps are outside the clock: creating workers, decoding inputs, preparing 
 
 ### Cleanup after the call
 
-mldsa-wasm wipes the bytes of a discarded key in a `FinalizationRegistry` callback. The callback needs a turn of the event loop, and a batch never gives it one, because awaiting the library's promises runs only microtasks. The harness therefore pauses between batches, in the same way for every library. The callback runs in these pauses, so the times of mldsa-wasm **exclude** its cost, mostly for key generation. The browser decides when it runs, if at all. ml-dsa and Noble wipe their secret buffers before the call returns, so their times include that cleanup. Garbage collection can fall inside a batch for every library.
+mldsa-wasm wipes the bytes of a discarded key in a `FinalizationRegistry` callback. The callback needs a turn of the event loop, and a batch never gives it one, because awaiting the library's promises runs only microtasks. The harness therefore pauses between batches, in the same way for every library. The callback runs in these pauses, so the times of mldsa-wasm **exclude** its cost, mostly for key generation. The browser decides when it runs, if at all. ml-dsa and Noble clear their own working memory before the call returns, so their times include that cleanup. They leave the returned seed or secret key to the caller, and the benchmark does not wipe it. Garbage collection can fall inside a batch for every library.
 
 ## Workloads
 
