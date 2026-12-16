@@ -6,11 +6,14 @@ Develop with Node.js 22.22.1 or later and [pnpm](https://pnpm.io/installation) 1
 
 ```sh
 pnpm install
+pnpm exec playwright install --only-shell chromium
 ```
 
 `pnpm install` installs the exact development tools pinned in `pnpm-lock.yaml` and runs the `prepare` script, which points Git's `core.hooksPath` at the committed hooks in `.githooks/`. The package has no runtime dependencies. Add tools to `devDependencies` only, with an exact version.
 
 `pnpm-workspace.yaml` lists the dependencies whose build scripts must not run. `pnpm install` fails when another dependency has a build script. Review the script, then add the package to `allowBuilds`. CI installs with `--ignore-scripts`, which skips this check.
+
+The second command downloads the headless Chromium build that the pinned Playwright version uses. `pnpm test` fails without it. Run the command again after a Playwright update. On Linux, add `--with-deps` to install the system libraries that Chromium needs.
 
 Each Git worktree needs its own `pnpm install`. The `core.hooksPath` setting is shared by all worktrees of a clone, and each worktree runs its own version of the hook. The hook stops a commit when the worktree has no local tools. Git runs no hook in a worktree whose branch has no `.githooks/`. `pnpm run` does not install missing dependencies.
 
@@ -29,6 +32,8 @@ pnpm is for development only. The package tests pack with `npm pack` and install
 | `pnpm test`               | Runs the Vitest suite, including the checks of the committed WebAssembly module.   |
 
 The checks never modify files. CI fails if they leave the worktree changed.
+
+`pnpm test` also checks that the package and native WebCrypto accept each other's keys and signatures. It prints the runtime version and the result of each check, with the reason for a skip or failure. If your environment selects another Vitest reporter that hides this report, add `--reporter=default`. Node.js 26 and later and Playwright Chromium must support every operation, so a missing one fails. On older Node.js versions, a check is skipped if the runtime demonstrably lacks an operation it needs. Any other error or a wrong result fails everywhere.
 
 ## Rebuild the WebAssembly module
 
@@ -49,7 +54,7 @@ Every pull request and push to `main` runs these workflows:
 | Workflow                         | What it runs                                                                                                 |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `.github/workflows/ci.yml`       | `pnpm run check`, then confirms the worktree is unchanged.                                                   |
-| `.github/workflows/test.yml`     | `pnpm test` on Node.js 22 and the current active LTS release.                                                |
+| `.github/workflows/test.yml`     | `pnpm test` on Node.js 22 and the current active LTS release, each with Playwright Chromium.                 |
 | `.github/workflows/wasm.yml`     | `node scripts/wasm/main.ts verify` with the submodule checked out and no development dependencies installed. |
 | `.github/workflows/pr-title.yml` | `pnpm run check:pr-title` on the pull request title (pull requests only).                                    |
 
