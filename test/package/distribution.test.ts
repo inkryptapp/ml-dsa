@@ -65,6 +65,7 @@ describe("installed tarball", () => {
       join(consumerDir, "consumer.ts"),
       `import * as all from "ml-dsa";
 import { type MlDsa, mlDsa44, mlDsa65, mlDsa87 } from "ml-dsa";
+import type { VerifyOptions } from "ml-dsa";
 
 const sets: readonly MlDsa[] = [mlDsa44, mlDsa65, mlDsa87];
 const lengths: readonly [32, 32, number, number] = [
@@ -86,6 +87,20 @@ const literals: readonly [1312, 2420, 1952, 3309, 2592, 4627, 32, 32] = [
 const { keygen } = mlDsa65;
 const publicKey: Uint8Array<ArrayBuffer> = keygen(new Uint8Array(32));
 const fromShared: Uint8Array<ArrayBuffer> = mlDsa44.keygen(new Uint8Array(new SharedArrayBuffer(32)));
+
+const { verify } = mlDsa65;
+const verifyOptions: VerifyOptions = {
+  publicKey,
+  message: new Uint8Array(),
+  signature: new Uint8Array(3309),
+  context: undefined,
+};
+export const valid: boolean = verify(verifyOptions);
+export const withoutContext: boolean = verify({ publicKey, message: publicKey, signature: publicKey });
+// @ts-expect-error The options are readonly.
+verifyOptions.message = publicKey;
+// @ts-expect-error verify requires a signature.
+verify({ publicKey, message: publicKey });
 
 // @ts-expect-error The lengths are readonly.
 mlDsa44.publicKeyBytes = 1312;

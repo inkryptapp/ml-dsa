@@ -29,6 +29,8 @@ function isPackage(loaded: unknown): loaded is Package {
       set !== null &&
       "keygen" in set &&
       typeof set.keygen === "function" &&
+      "verify" in set &&
+      typeof set.verify === "function" &&
       LENGTHS.every((key) => typeof Reflect.get(set, key) === "number")
     );
   });

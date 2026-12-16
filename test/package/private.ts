@@ -8,7 +8,7 @@ import { afterAll, afterEach, expect } from "vitest";
 import { WORKSPACE } from "../../src/workspace.ts";
 
 export interface Observed {
-  /** The real exports; tests call nothing through them. */
+  /** The real exports. */
   readonly exports: WebAssembly.Exports;
   /** The whole linear memory of this instance, retained across failures. */
   readonly memory: Uint8Array<ArrayBuffer>;
@@ -53,7 +53,8 @@ afterAll(() => {
   expect(Object.getOwnPropertyDescriptor(Uint8Array.prototype, "fill")).toEqual(fill);
 });
 
-function observe(exports: WebAssembly.Exports): Observed {
+/** Checks the exports of a module instance and returns what a test may inspect. */
+export function observe(exports: WebAssembly.Exports): Observed {
   const address = (name: string): number => {
     const global = exports[name];
     if (!(global instanceof WebAssembly.Global) || typeof global.value !== "number") {
@@ -129,4 +130,41 @@ export function thrownBy(run: () => unknown): unknown {
     return error;
   }
   throw new Error("expected an exception");
+}
+
+/** Makes any compilation fail, so that a defect cannot initialize the shared package. */
+export function blockWebAssembly(): Interception {
+  return intercept({
+    beforeCompile: () => {
+      throw new Error("unexpected WebAssembly compilation");
+    },
+  });
+}
+
+/** Compares whole memory ranges; `toEqual` visits each byte in JavaScript, which is slow. */
+export function sameBytes(
+  actual: Uint8Array | undefined,
+  expected: Uint8Array | undefined,
+): boolean {
+  return actual !== undefined && expected !== undefined && Buffer.compare(actual, expected) === 0;
+}
+
+/**
+ * Fills the promised wipe ranges of an operation on `messageLength` message bytes with nonzero
+ * bytes. Returns a check that they are zero and that nothing else in memory changed.
+ */
+export function prefill(instance: Observed, messageLength = 0): () => void {
+  const { memory, stackLow, stackHigh, heapBase, messageSlot } = instance;
+  const end = messageSlot + messageLength;
+  memory.fill(0xa5, stackLow, stackHigh);
+  memory.fill(0xa5, heapBase, end);
+  memory.fill(0x5a, end);
+  const staticData = memory.slice(stackHigh, heapBase);
+  const beyond = memory.slice(end);
+  return () => {
+    expect(memory.subarray(stackLow, stackHigh).every((byte) => byte === 0)).toBe(true);
+    expect(memory.subarray(heapBase, end).every((byte) => byte === 0)).toBe(true);
+    expect(sameBytes(memory.subarray(stackHigh, heapBase), staticData)).toBe(true);
+    expect(sameBytes(memory.subarray(end), beyond)).toBe(true);
+  };
 }
