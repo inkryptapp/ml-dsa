@@ -39,14 +39,17 @@ export interface Interception {
 
 const original = { Module: WebAssembly.Module, Instance: WebAssembly.Instance };
 const fill = Object.getOwnPropertyDescriptor(Uint8Array.prototype, "fill");
-afterEach(() => {
+
+/** Undoes `intercept` and `failCleanup`. Runs after every test. */
+export function restore(): void {
   Object.assign(WebAssembly, original);
   if (fill === undefined) {
     Reflect.deleteProperty(Uint8Array.prototype, "fill");
   } else {
     Object.defineProperty(Uint8Array.prototype, "fill", fill);
   }
-});
+}
+afterEach(restore);
 afterAll(() => {
   expect(WebAssembly.Module).toBe(original.Module);
   expect(WebAssembly.Instance).toBe(original.Instance);
