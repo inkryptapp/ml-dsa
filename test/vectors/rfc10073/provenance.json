@@ -1,0 +1,10 @@
+{
+  "document": "RFC 10073",
+  "url": "https://www.rfc-editor.org/rfc/rfc10073.txt",
+  "sha256": "f3c1a1e2499eec60c54a6334281b3341307214c41938230a65dbb711dafb43c0",
+  "section": "Appendix E",
+  "file": {
+    "path": "id-MLDSA87-ECDSA-P384-SHA512.json",
+    "sha256": "4facd12e3affc4385e80907408a4d6976043047370c9f6fd50fadcda134ca2e0"
+  }
+}
