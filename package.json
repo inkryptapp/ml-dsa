@@ -1,6 +1,7 @@
 {
   "name": "ml-dsa",
   "version": "0.0.0",
+  "description": "An independent WebAssembly build of mldsa-native, maintained by inkryptapp. This package is neither published nor endorsed by NIST or pq-code-package.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -8,7 +9,8 @@
   },
   "files": [
     "dist/index.js",
-    "dist/index.d.ts"
+    "dist/index.d.ts",
+    "THIRD_PARTY_NOTICES"
   ],
   "type": "module",
   "exports": {

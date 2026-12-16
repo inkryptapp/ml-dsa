@@ -5,3 +5,7 @@ test/vectors/*/provenance.json text diff -linguist-vendored
 test/vectors/*/README.md text diff -linguist-vendored
 # A CRLF checkout would break the hook's shebang.
 .githooks/* text eol=lf
+# The tarball ships these documents, so every checkout must pack the same bytes.
+LICENSE text eol=lf
+README.md text eol=lf
+THIRD_PARTY_NOTICES text eol=lf
