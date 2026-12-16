@@ -28,15 +28,18 @@
     "test": "vitest run --dir test",
     "build:wasm": "node scripts/wasm/main.ts build",
     "verify:wasm": "node scripts/wasm/main.ts verify",
+    "benchmark": "node scripts/benchmark/main.ts",
     "prepare": "git config core.hooksPath .githooks",
     "check:pr-title": "commitlint"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
+    "@noble/post-quantum": "0.8.0",
     "@tsconfig/strictest": "2.0.9",
     "@types/node": "22.20.8",
     "lint-staged": "17.7.0",
+    "mldsa-wasm": "0.0.4",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "rolldown": "1.4.0",
