@@ -11,6 +11,14 @@ const installed = await freshPackage();
 
 const KEYS = ["publicKey", "message", "signature", "context"] as const;
 
+/** A view of `length` bytes whose own length properties give the `claimed` length instead. */
+function forgedView(length: number, claimed: number): Uint8Array {
+  return Object.defineProperties(new Uint8Array(length), {
+    length: { value: claimed },
+    byteLength: { value: claimed },
+  });
+}
+
 describe.for(PARAMETER_SETS)("%s verify validation", (name) => {
   const { verify } = installed[EXPORT_NAMES[name]];
   /** Verifies with compilation blocked, so anything that reaches WebAssembly fails the test. */
@@ -32,6 +40,8 @@ describe.for(PARAMETER_SETS)("%s verify validation", (name) => {
   test.for([
     ["a 1,048,576-byte message", { message: new Uint8Array(1_048_576) }],
     ["a 256-byte context", { context: new Uint8Array(256) }],
+    ["an oversized message that claims 3 bytes", { message: forgedView(1_048_576, 3) }],
+    ["an oversized context that claims 4 bytes", { context: forgedView(256, 4) }],
   ] as const)("throws RangeError for %s before compiling WebAssembly", ([, changes]) => {
     expect(() => verifyBlocked(changes)).toThrow(RangeError);
   });
@@ -40,7 +50,9 @@ describe.for(PARAMETER_SETS)("%s verify validation", (name) => {
     for (const key of ["publicKey", "signature"] as const) {
       const right = signedMessage(name)[key].length;
       for (const length of [0, right - 1, right + 1]) {
-        expect(verifyBlocked({ [key]: new Uint8Array(length) }), `${key} ${length}`).toBe(false);
+        for (const view of [new Uint8Array(length), forgedView(length, right)]) {
+          expect(verifyBlocked({ [key]: view }), `${key} ${length}`).toBe(false);
+        }
       }
     }
     for (const other of PARAMETER_SETS.filter((set) => set !== name)) {
