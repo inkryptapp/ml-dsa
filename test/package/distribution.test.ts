@@ -63,7 +63,8 @@ describe("installed tarball", () => {
     );
     writeFileSync(
       join(consumerDir, "consumer.ts"),
-      `import * as all from "ml-dsa";
+      `import type { SignOptions } from "ml-dsa";
+import * as all from "ml-dsa";
 import { type MlDsa, mlDsa44, mlDsa65, mlDsa87 } from "ml-dsa";
 import type { VerifyOptions } from "ml-dsa";
 
@@ -84,6 +85,26 @@ const literals: readonly [1312, 2420, 1952, 3309, 2592, 4627, 32, 32] = [
   mlDsa87.seedBytes,
   mlDsa87.randomnessBytes,
 ];
+{
+  const { sign } = mlDsa65;
+  const seed = new Uint8Array(32);
+  const message = new Uint8Array(new SharedArrayBuffer(3));
+  const randomness = new Uint8Array(32);
+  const signOptions: SignOptions = { seed, message, randomness, context: undefined };
+  const signature: Uint8Array<ArrayBuffer> = sign(signOptions);
+  const signatures: readonly Uint8Array<ArrayBuffer>[] = sets.map((set) =>
+    set.sign({ seed, message, randomness, context: new Uint8Array(1) }),
+  );
+
+  // @ts-expect-error The options are readonly.
+  signOptions.seed = seed;
+  // @ts-expect-error randomness is required.
+  sign({ seed, message });
+  // @ts-expect-error There is no deterministic mode.
+  sign({ seed, message, randomness: "deterministic" });
+  // @ts-expect-error null is not a context.
+  sign({ seed, message, randomness, context: null });
+}
 const { keygen } = mlDsa65;
 const publicKey: Uint8Array<ArrayBuffer> = keygen(new Uint8Array(32));
 const fromShared: Uint8Array<ArrayBuffer> = mlDsa44.keygen(new Uint8Array(new SharedArrayBuffer(32)));

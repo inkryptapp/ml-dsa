@@ -1,6 +1,25 @@
 import { type Level, type Workspace, inWorkspace } from "./runtime.ts";
 import { WORKSPACE } from "./workspace.ts";
 
+/**
+ * The inputs of one signature, as own properties. Each is a Uint8Array over an attached,
+ * fixed-length, non-shared ArrayBuffer. The package never modifies their bytes.
+ */
+export interface SignOptions {
+  /** The 32-byte seed of the key pair. */
+  readonly seed: Uint8Array;
+  /** The message, at most 1,048,575 bytes. */
+  readonly message: Uint8Array;
+  /**
+   * 32 cryptographically random bytes, generated for this signature alone and independently of the
+   * seed. The package rejects all zeros to catch an unfilled buffer, and cannot detect reused or
+   * predictable bytes.
+   */
+  readonly randomness: Uint8Array;
+  /** The ML-DSA context, at most 255 bytes. Defaults to the empty context. */
+  readonly context?: Uint8Array | undefined;
+}
+
 /** One ML-DSA parameter set. The operations do not depend on `this`. */
 export interface MlDsa {
   /** Length of a seed. */
@@ -11,6 +30,16 @@ export interface MlDsa {
   readonly publicKeyBytes: number;
   /** Length of a raw signature. */
   readonly signatureBytes: number;
+  /**
+   * Signs a message with pure, hedged ML-DSA and returns the raw signature (FIPS 204 sigEncode).
+   *
+   * @throws {TypeError} If `options` lacks an own required property, inherits `context`, has an
+   *   unknown property or holds a value of the wrong type, or if `randomness` is all zeros.
+   * @throws {RangeError} If `seed` or `randomness` is not 32 bytes long, or if `message` or
+   *   `context` is too long.
+   * @throws {Error} If key expansion or signing fails.
+   */
+  readonly sign: (options: SignOptions) => Uint8Array<ArrayBuffer>;
   /**
    * Derives the raw public key (FIPS 204 pkEncode) from a 32-byte seed.
    *
@@ -153,6 +182,55 @@ function parameterSet<PublicKeyBytes extends number, SignatureBytes extends numb
     randomnessBytes: 32,
     publicKeyBytes,
     signatureBytes,
+    sign: (options) => {
+      checkOptions(options, ["seed", "message", "randomness"]);
+      const { seed, message, randomness, context = new Uint8Array() } = options;
+      const seedLength = byteLength(seed, "seed");
+      const randomnessLength = byteLength(randomness, "randomness");
+      const messageLength = byteLength(message, "message");
+      const contextLength = byteLength(context, "context");
+      if (seedLength !== 32) {
+        throw new RangeError("seed must be 32 bytes long");
+      }
+      if (randomnessLength !== 32) {
+        throw new RangeError("randomness must be 32 bytes long");
+      }
+      checkMessageLengths(messageLength, contextLength);
+      // Visits all 32 bytes without an early exit, so that only the aggregate decides.
+      let combined = 0;
+      for (let index = 0; index < 32; index++) {
+        combined |= randomness[index] ?? 0;
+      }
+      if (combined === 0) {
+        throw new TypeError("randomness must not be all zeros");
+      }
+      return inWorkspace(messageLength, (workspace) => {
+        const { bytes, workspaceStart, call } = workspace;
+        const publicKey = workspaceStart + WORKSPACE["public key"].offset;
+        const secretKey = workspaceStart + WORKSPACE["expanded secret key"].offset;
+        const seedCopy = workspaceStart + WORKSPACE.seed.offset;
+        const randomnessCopy = workspaceStart + WORKSPACE["signing randomness"].offset;
+        const signature = workspaceStart + WORKSPACE.signature.offset;
+        bytes.set(seed, seedCopy);
+        const expanded = call(`mldsa${level}_keypair_internal`, publicKey, secretKey, seedCopy);
+        if (expanded !== 0) {
+          throw new Error(`${name} key expansion failed with error ${String(expanded)}`);
+        }
+        bytes.set(randomness, randomnessCopy);
+        const signed = call(
+          `mldsa${level}_signature_internal`,
+          signature,
+          ...writeMessage(workspace, message, messageLength, context, contextLength),
+          randomnessCopy,
+          secretKey,
+          0, // externalmu: the message slot holds the message, not μ.
+        );
+        if (signed !== 0) {
+          throw new Error(`${name} signing failed with error ${String(signed)}`);
+        }
+        return bytes.slice(signature, signature + signatureBytes);
+      });
+    },
     keygen: (seed) => {
       if (byteLength(seed, "seed") !== 32) {
         throw new RangeError("seed must be 32 bytes long");

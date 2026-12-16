@@ -27,6 +27,8 @@ function isPackage(loaded: unknown): loaded is Package {
     return (
       typeof set === "object" &&
       set !== null &&
+      "sign" in set &&
+      typeof set.sign === "function" &&
       "keygen" in set &&
       typeof set.keygen === "function" &&
       "verify" in set &&
