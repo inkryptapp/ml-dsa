@@ -71,6 +71,8 @@ All libraries get the same message, context and key. The messages and the seed a
 
 The time per operation of a batch is its elapsed time divided by its completed operations. The tables give the median and the quartiles p25 and p75 of these batch averages, with linear interpolation, and the operations per second as the inverse of the median. These are statistics of batches. They do not show the spread of single operations, which is wide for signing because ML-DSA repeats rejected attempts.
 
+A dagger (†) in the tables marks a workload whose speed changed: its slowest batch took at least twice the time per operation of the fastest batch or of the warm-up. In the run of 2026-12-16 this happened only to Noble in Firefox 162.0.1, in 16 of 35 workloads. Within one worker, its operations became about three times slower at some point and stayed so. The two WebAssembly libraries, which ran before or after it, kept their speed. The cause was not investigated.
+
 ### Correctness
 
 Another library checks the results after the timing: Noble checks ml-dsa and mldsa-wasm, which share their C sources, and ml-dsa checks Noble. The check covers these results:

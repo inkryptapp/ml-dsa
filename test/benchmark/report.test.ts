@@ -34,8 +34,13 @@ const warm: readonly Measurement[] = [
     batches: [batch(10, 100), batch(10, 100, false)],
   },
   { library: "noble", workload: rfc, error: "RangeError: no memory" },
-  // Batch average 250 ms.
-  { library: "mldsa-wasm", workload: rfc, warmup, batches: [batch(1, 250)] },
+  // Batch average 250 ms, after a warm-up at 100 ms.
+  {
+    library: "mldsa-wasm",
+    workload: rfc,
+    warmup: { operations: 10, elapsedMs: 1000, rejected: 0 },
+    batches: [batch(1, 250)],
+  },
   { library: "ml-dsa", workload: rfc, warmup, batches: [batch(50, 100)] },
   // Batch averages 0.0552 and 0.0556 ms.
   {
@@ -125,12 +130,13 @@ const withMetadata = (metadata: Partial<Run["metadata"]>): Run => ({
 describe("the rendered section", () => {
   const section = renderSection([{ file, run }]);
 
+  // † marks a speed that changed by half or more, within the batches or since the warm-up.
   test("gives the median, quartiles and throughput of the batch averages", () => {
     expect(section).toContain(
-      "| ML-DSA-44 keygen | 0.200 ms (0.150–0.300), 5,000/s | 13.0 ms (12.5–13.5), 77/s | **failed**: 1 of 2 batches incorrect |",
+      "| ML-DSA-44 keygen | 0.200 ms (0.150–0.300), 5,000/s † | 13.0 ms (12.5–13.5), 77/s | **failed**: 1 of 2 batches incorrect |",
     );
     expect(section).toContain(
-      "| ML-DSA-87 sign, RFC 10073 | 2.00 ms (2.00–2.00), 500/s | **failed**: RangeError: no memory | 250 ms (250–250), 4.0/s |",
+      "| ML-DSA-87 sign, RFC 10073 | 2.00 ms (2.00–2.00), 500/s | **failed**: RangeError: no memory | 250 ms (250–250), 4.0/s † |",
     );
   });
 

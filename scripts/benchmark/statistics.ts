@@ -1,4 +1,4 @@
-import type { Batch } from "./model.ts";
+import type { Batch, Warmup } from "./model.ts";
 
 export interface Summary {
   readonly p25: number;
@@ -27,4 +27,13 @@ export function batchStatistics(
 ): Summary & { readonly operationsPerSecond: number } {
   const summary = summarize(batches.map(({ elapsedMs, operations }) => elapsedMs / operations));
   return { ...summary, operationsPerSecond: 1000 / summary.median };
+}
+
+/**
+ * Whether the slowest batch took at least twice the time per operation of the fastest batch or of
+ * the warm-up. The median may then describe only one of two speeds.
+ */
+export function changedSpeed(warmup: Warmup, batches: readonly Batch[]): boolean {
+  const averages = batches.map(({ elapsedMs, operations }) => elapsedMs / operations);
+  return Math.max(...averages) >= 2 * Math.min(warmup.elapsedMs / warmup.operations, ...averages);
 }

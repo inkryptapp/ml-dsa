@@ -8,7 +8,7 @@ import {
   type Run,
   type Workload,
 } from "./model.ts";
-import { type Summary, batchStatistics, summarize } from "./statistics.ts";
+import { type Summary, batchStatistics, changedSpeed, summarize } from "./statistics.ts";
 
 export interface PublishedRun {
   /** Path of the exported JSON, relative to the project. */
@@ -99,7 +99,8 @@ function measurementCell(measurement: Measurement | undefined): string {
   const { operationsPerSecond } = statistics;
   const throughput =
     operationsPerSecond < 10 ? operationsPerSecond.toFixed(1) : integer(operationsPerSecond);
-  return `${spread(statistics)}, ${throughput}/s`;
+  const mark = changedSpeed(warmup, batches) ? " †" : "";
+  return `${spread(statistics)}, ${throughput}/s${mark}`;
 }
 
 function warmTable(run: Run): string {
@@ -214,7 +215,9 @@ ${table(["Browser", "Library", "Import", "First key generation", "Total"], rowsO
 
 ### Repeated operations
 
-Median (p25–p75) of the average time per operation in each of ${settings.batches} batches, then operations per second from the median. These are batch statistics, not the spread of single operations. mldsa-wasm wipes discarded keys later, in a \`FinalizationRegistry\` callback that runs between the batches, so its times exclude that cleanup. ml-dsa and Noble clean up before they return.
+Median (p25–p75) of the average time per operation in each of ${settings.batches} batches, then operations per second from the median. These are batch statistics, not the spread of single operations. mldsa-wasm wipes discarded keys later, in a \`FinalizationRegistry\` callback that runs between the batches, so its times exclude that cleanup. ml-dsa and Noble clear their own working memory before they return. They leave the returned seed or secret key to the caller, and the benchmark does not wipe it.
+
+† The slowest batch took at least twice the time per operation of the fastest batch or of the warm-up. The median may describe only one of two speeds, so do not compare it. The raw data has every batch.
 
 ${runs
   .map(

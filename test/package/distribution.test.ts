@@ -11,13 +11,13 @@ const consumerDir = inject("consumerDir");
 const installed = join(consumerDir, "node_modules", "ml-dsa");
 
 describe("installed tarball", () => {
-  test("contains only the manifest, one root module and its declarations", () => {
+  test("contains only the manifest, the README, one root module and its declarations", () => {
     const files = readdirSync(installed, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => relative(installed, join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
       .sort();
 
-    expect(files).toEqual(["dist/index.d.ts", "dist/index.js", "package.json"]);
+    expect(files).toEqual(["README.md", "dist/index.d.ts", "dist/index.js", "package.json"]);
   });
 
   test("has no runtime dependencies and requires Node.js 22 or later", () => {
