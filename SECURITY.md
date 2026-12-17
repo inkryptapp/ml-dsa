@@ -83,7 +83,7 @@ You can overwrite your own buffer with `seed.fill(0)` when you no longer need it
 | The first start of WebAssembly fails                                | Throws the same exception                                                                                                                  | Starts again from the embedded bytes            |
 | A new instance cannot be created after an earlier one was discarded | Throws the same exception                                                                                                                  | Tries again from the compiled module            |
 
-The package never repeats a failed operation within the same call. Discarding an instance does not prove that its memory was erased. The tests cover these paths in part, and [#28](https://github.com/inkryptapp/ml-dsa/issues/28) tracks the rest.
+The package never repeats a failed operation within the same call. Discarding an instance does not prove that its memory was erased. Private Node.js tests exercise each of these paths on the WebAssembly bytes the package ships: the operation paths for all three parameter sets, and the initialization paths, which the sets share, once.
 
 ## For maintainers: turn on private reporting
 
