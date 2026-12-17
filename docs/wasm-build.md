@@ -212,7 +212,8 @@ digest is not evidence for this build.
   (`mldsa/*.{c,h}`, `mldsa/src/*.{c,h,inc}` and `mldsa/src/fips202/*.{c,h}`)
   carry that SPDX identifier. The module has no imports, and its 76 functions
   are all upstream `mldsa_` and `mld_` functions, so it contains no libc or
-  compiler runtime code. Package notices belong to the packaging work.
+  compiler runtime code. [`THIRD_PARTY_NOTICES`](../THIRD_PARTY_NOTICES)
+  holds the notices that ship with the package.
 - **Compiler and linker settings.** The flags in
   [Compiler and linker settings](#compiler-and-linker-settings) equal spec
   #21, Implementation Decision 6. The module's `producers` section names only
