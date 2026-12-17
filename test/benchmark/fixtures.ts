@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { inject } from "vitest";
@@ -10,14 +10,9 @@ import { runBenchmark } from "../../scripts/benchmark/run.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 
-/** The tarball that the test run packed and installed. */
+/** The tarball that the test run installed. */
 export function packedTarball(): string {
-  const packed = join(inject("consumerDir"), "..");
-  const name = readdirSync(packed).find((file) => /^ml-dsa-.*\.tgz$/.test(file));
-  if (name === undefined) {
-    throw new Error("the test setup kept no ml-dsa tarball");
-  }
-  return join(packed, name);
+  return inject("tarball");
 }
 
 /**

@@ -3,12 +3,16 @@ import { readFileSync, rmSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, test } from "vitest";
 
 import { LIBRARIES, type Run } from "../../scripts/benchmark/model.ts";
 import { SETTINGS, packedTarball, runDirectory, runInNode } from "./fixtures.ts";
 
 const root = join(import.meta.dirname, "..", "..");
+// The version of the tarball under test, which may be a release that ML_DSA_TARBALL names.
+const { version }: { version?: unknown } = JSON.parse(
+  readFileSync(join(inject("consumerDir"), "node_modules", "ml-dsa", "package.json"), "utf8"),
+);
 let work: string;
 
 beforeAll(() => {
@@ -116,7 +120,7 @@ describe("a run with tiny durations", { timeout: 120_000 }, () => {
     );
     expect(run.metadata.build.revision).toMatch(/^[0-9a-f]{40}$/);
     expect(run.metadata.packages).toEqual({
-      "ml-dsa": { name: "ml-dsa", version: "0.0.0" },
+      "ml-dsa": { name: "ml-dsa", version },
       noble: { name: "@noble/post-quantum", version: "0.8.0" },
       "mldsa-wasm": { name: "mldsa-wasm", version: "0.0.4" },
     });
