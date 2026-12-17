@@ -18,8 +18,12 @@ const out = mkdtempSync(join(tmpdir(), "ml-dsa-browser-"));
 afterAll(() => rmSync(out, { recursive: true, force: true }));
 
 test("serves the procedure, records the outcomes and decoded size, and exits cleanly", async () => {
+  // A release run installs the prebuilt tarball that ML_DSA_TARBALL names. Otherwise the global
+  // setup packs one next to the consumer project.
   const work = join(inject("consumerDir"), "..");
-  const tarball = join(work, readdirSync(work).find((name) => name.endsWith(".tgz")) ?? "");
+  const tarball =
+    process.env["ML_DSA_TARBALL"] ??
+    join(work, readdirSync(work).find((name) => name.endsWith(".tgz")) ?? "");
   const child = spawn(
     process.execPath,
     [
