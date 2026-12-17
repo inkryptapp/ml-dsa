@@ -1,10 +1,22 @@
 // Key expansion, C results and cleanup of signing, observed through private Node.js access to
 // the WebAssembly of the installed package (see private.ts).
-import { describe, expect, onTestFinished, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import { PARAMETER_SETS, type ParameterSet } from "../inventory/model.ts";
 import { EXPORT_NAMES, freshPackage } from "./load.ts";
-import { intercept, prefill, sameBytes, thrownBy, withExports } from "./private.ts";
+import {
+  WIPES,
+  expectAggregated,
+  failCleanup,
+  failCopyIn,
+  failCopyOut,
+  intercept,
+  onlyInstance,
+  prefill,
+  sameBytes,
+  thrownBy,
+  withExports,
+} from "./private.ts";
 
 const OPTIONS = {
   seed: new Uint8Array(32).fill(1),
@@ -48,15 +60,12 @@ async function prepare(name: ParameterSet) {
         ),
       ),
   });
-  const { sign } = (await freshPackage())[EXPORT_NAMES[name]];
+  const { sign, verify, keygen } = (await freshPackage())[EXPORT_NAMES[name]];
   const signature = sign(OPTIONS);
-  const [instance] = interception.instances;
-  if (instance === undefined) {
-    throw new Error("no instance");
-  }
+  const instance = onlyInstance(interception.instances);
   calls.length = 0;
   const expectCleared = prefill(instance, OPTIONS.message.length);
-  return { sign, signature, calls, hooks, interception, instance, expectCleared };
+  return { sign, verify, keygen, signature, calls, hooks, interception, instance, expectCleared };
 }
 
 describe.for(PARAMETER_SETS)("%s sign", (name) => {
@@ -70,6 +79,45 @@ describe.for(PARAMETER_SETS)("%s sign", (name) => {
 
     expect(calls).toEqual(["keypair", "signature", "keypair", "signature"]);
     expect(interception.instances).toHaveLength(1);
+  });
+
+  test("clears the maximum message, then only the short one, in the same memory", async () => {
+    const { sign, verify, keygen, signature, interception, instance } = await prepare(name);
+    const { buffer, byteLength } = instance.memory;
+    const maximum = { ...OPTIONS, message: new Uint8Array(1_048_575).fill(5) };
+
+    const expectMaximumCleared = prefill(instance, maximum.message.length);
+    const maximumSignature = sign(maximum);
+    expectMaximumCleared();
+
+    const expectShortCleared = prefill(instance, OPTIONS.message.length);
+    expect(sameBytes(sign(OPTIONS), signature)).toBe(true);
+    expectShortCleared();
+
+    const { message, context } = maximum;
+    const publicKey = keygen(OPTIONS.seed);
+    expect(verify({ publicKey, message, context, signature: maximumSignature })).toBe(true);
+    expect(interception.instances).toHaveLength(1);
+    expect(instance.memory.buffer).toBe(buffer);
+    expect(buffer.byteLength).toBe(byteLength);
+  });
+
+  test("leaves memory untouched when validation rejects the options", async () => {
+    const { sign, calls, instance } = await prepare(name);
+    const before = instance.memory.slice();
+
+    for (const changes of [
+      { seed: new Uint8Array(31) },
+      { randomness: new Uint8Array(32) },
+      { message: new Uint8Array(1_048_576) },
+      { context: new Uint8Array(256) },
+      { message: new Uint16Array(4) },
+    ]) {
+      expect(() => Reflect.apply(sign, undefined, [{ ...OPTIONS, ...changes }])).toThrow(Error);
+    }
+
+    expect(sameBytes(instance.memory, before)).toBe(true);
+    expect(calls).toEqual([]);
   });
 
   test.for([
@@ -122,26 +170,60 @@ describe.for(PARAMETER_SETS)("%s sign", (name) => {
     async (field) => {
       const { sign, signature, interception, instance, expectCleared } = await prepare(name);
       const failure = new Error("injected copy failure");
-      const { set } = Uint8Array.prototype;
-      const restore = () => Reflect.deleteProperty(Uint8Array.prototype, "set");
-      onTestFinished(() => void restore());
-      Object.defineProperty(Uint8Array.prototype, "set", {
-        configurable: true,
-        value: function (this: Uint8Array, source: Uint8Array, offset?: number) {
-          if (this.buffer === instance.memory.buffer && source === OPTIONS[field]) {
-            set.call(this, source.subarray(0, source.length / 2), offset);
-            throw failure;
-          }
-          set.call(this, source, offset);
-        },
-      });
+      failCopyIn(instance, OPTIONS[field], failure);
 
       expect(thrownBy(() => sign(OPTIONS))).toBe(failure);
       expectCleared();
 
-      restore();
       expect(sameBytes(sign(OPTIONS), signature)).toBe(true);
       expect(interception.instances).toHaveLength(1);
+    },
+  );
+
+  test("clears after the signature copy fails and reuses the instance, even for a WebAssembly.RuntimeError", async () => {
+    const { sign, signature, calls, interception, instance, expectCleared } = await prepare(name);
+    // Only the call site decides retirement, so this class from a copy keeps the instance.
+    const failure = new WebAssembly.RuntimeError("injected copy failure");
+    failCopyOut(instance, failure);
+
+    expect(thrownBy(() => sign(OPTIONS))).toBe(failure);
+    expect(calls).toEqual(STAGES);
+    expectCleared();
+
+    expect(sameBytes(sign(OPTIONS), signature)).toBe(true);
+    expect(interception.instances).toHaveLength(1);
+  });
+
+  test.for(
+    (["success", "a failed signature copy", "an exception from signature"] as const).flatMap(
+      (path) => WIPES.map((wipe) => [path, wipe] as const),
+    ),
+  )(
+    "throws, keeps the earlier exception and retires the instance when cleanup fails after %s in the %s wipe",
+    async ([path, wipe]) => {
+      const { sign, signature, hooks, interception, instance } = await prepare(name);
+      const failure = new WebAssembly.RuntimeError("earlier failure");
+      if (path === "a failed signature copy") {
+        failCopyOut(instance, failure);
+      }
+      if (path === "an exception from signature") {
+        hooks.after = (stage, result) => {
+          if (stage === "signature") {
+            throw failure;
+          }
+          return result;
+        };
+      }
+      const cleanup = failCleanup(interception, wipe);
+
+      const error = thrownBy(() => sign(OPTIONS));
+
+      expectAggregated(error, path === "success" ? [cleanup.error] : [failure, cleanup.error]);
+      cleanup.restore();
+      delete hooks.after;
+      expect(sameBytes(sign(OPTIONS), signature)).toBe(true);
+      expect(interception.compiled).toHaveLength(1);
+      expect(interception.instances).toHaveLength(2);
     },
   );
 });

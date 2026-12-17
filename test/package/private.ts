@@ -38,22 +38,31 @@ export interface Interception {
 }
 
 const original = { Module: WebAssembly.Module, Instance: WebAssembly.Instance };
-const fill = Object.getOwnPropertyDescriptor(Uint8Array.prototype, "fill");
+/**
+ * The Uint8Array methods that tests may replace to fail a copy or the cleanup. They live on the
+ * shared %TypedArray%.prototype, so a replacement is an own property of Uint8Array.prototype.
+ */
+const PATCHED = ["fill", "set", "slice"] as const;
 
-/** Undoes `intercept` and `failCleanup`. Runs after every test. */
+function patch(
+  key: (typeof PATCHED)[number],
+  value: (this: Uint8Array, ...args: never[]) => unknown,
+) {
+  Object.defineProperty(Uint8Array.prototype, key, { configurable: true, writable: true, value });
+}
+
+/** Undoes `intercept`, `failCleanup`, `failCopyIn` and `failCopyOut`. Runs after every test. */
 export function restore(): void {
   Object.assign(WebAssembly, original);
-  if (fill === undefined) {
-    Reflect.deleteProperty(Uint8Array.prototype, "fill");
-  } else {
-    Object.defineProperty(Uint8Array.prototype, "fill", fill);
+  for (const key of PATCHED) {
+    Reflect.deleteProperty(Uint8Array.prototype, key);
   }
 }
 afterEach(restore);
 afterAll(() => {
   expect(WebAssembly.Module).toBe(original.Module);
   expect(WebAssembly.Instance).toBe(original.Instance);
-  expect(Object.getOwnPropertyDescriptor(Uint8Array.prototype, "fill")).toEqual(fill);
+  expect(PATCHED.filter((key) => Object.hasOwn(Uint8Array.prototype, key))).toEqual([]);
 });
 
 /** Checks the exports of a module instance and returns what a test may inspect. */
@@ -98,6 +107,15 @@ export function intercept(hooks: Hooks = {}): Interception {
   return interception;
 }
 
+/** Returns the only instance created so far, failing if there is none or more than one. */
+export function onlyInstance(instances: readonly Observed[]): Observed {
+  const [instance] = instances;
+  if (instance === undefined || instances.length > 1) {
+    throw new Error("expected one instance");
+  }
+  return instance;
+}
+
 /** Replaces the named exports, keeping the others. */
 export function withExports(
   real: Observed,
@@ -106,23 +124,66 @@ export function withExports(
   return { ...real.exports, ...replacements };
 }
 
+/** The two ranges the package clears: the whole stack and the workspace from the heap base. */
+export const WIPES = ["stack", "workspace"] as const;
+
 /**
- * Makes `fill` throw on views of any intercepted memory until `restore` runs or the current
- * test ends. The package clears its workspace with `fill`, so this makes its cleanup fail.
+ * Makes the `fill` that starts the given wipe of any intercepted memory throw `error` until
+ * `restore` runs or the current test ends. The package clears its memory with `fill`, so this
+ * makes that part of its cleanup fail.
  */
-export function failCleanup(interception: Interception): { restore: () => void } {
-  const realFill = Uint8Array.prototype.fill;
-  Object.defineProperty(Uint8Array.prototype, "fill", {
-    configurable: true,
-    writable: true,
-    value: function (this: Uint8Array, ...args: Parameters<Uint8Array["fill"]>) {
-      if (interception.instances.some((instance) => instance.memory.buffer === this.buffer)) {
-        throw new Error("injected cleanup failure");
-      }
-      return realFill.apply(this, args);
-    },
+export function failCleanup(
+  interception: Interception,
+  wipe: (typeof WIPES)[number] = "stack",
+): { error: Error; restore: () => void } {
+  const error = new Error(`injected ${wipe} cleanup failure`);
+  const { fill } = Uint8Array.prototype;
+  patch("fill", function (...args: Parameters<Uint8Array["fill"]>) {
+    const [, start] = args;
+    const failing = interception.instances.some(
+      (instance) =>
+        instance.memory.buffer === this.buffer &&
+        start === (wipe === "stack" ? instance.stackLow : instance.heapBase),
+    );
+    if (failing) {
+      throw error;
+    }
+    return fill.apply(this, args);
   });
-  return { restore: () => Reflect.deleteProperty(Uint8Array.prototype, "fill") };
+  return { error, restore: () => Reflect.deleteProperty(Uint8Array.prototype, "fill") };
+}
+
+/**
+ * Makes the next copy of `source` into the memory of `instance` stop halfway and throw `failure`.
+ * The package copies its inputs with `set`.
+ */
+export function failCopyIn(instance: Observed, source: Uint8Array, failure: unknown): void {
+  const { set } = Uint8Array.prototype;
+  patch("set", function (array: Uint8Array, offset?: number) {
+    if (this.buffer !== instance.memory.buffer || array !== source) {
+      set.call(this, array, offset);
+      return;
+    }
+    Reflect.deleteProperty(Uint8Array.prototype, "set");
+    set.call(this, source.subarray(0, source.length / 2), offset);
+    throw failure;
+  });
+}
+
+/**
+ * Makes the next copy out of the memory of `instance` throw `failure` once it has copied. The
+ * package copies its outputs with `slice`.
+ */
+export function failCopyOut(instance: Observed, failure: unknown): void {
+  const { slice } = Uint8Array.prototype;
+  patch("slice", function (...args: Parameters<Uint8Array["slice"]>) {
+    if (this.buffer !== instance.memory.buffer) {
+      return slice.apply(this, args);
+    }
+    Reflect.deleteProperty(Uint8Array.prototype, "slice");
+    slice.apply(this, args);
+    throw failure;
+  });
 }
 
 /** Returns what `run` throws, failing if it returns. */
@@ -133,6 +194,14 @@ export function thrownBy(run: () => unknown): unknown {
     return error;
   }
   throw new Error("expected an exception");
+}
+
+/** Requires an AggregateError whose `errors` are exactly these objects, in order. */
+export function expectAggregated(error: unknown, expected: readonly unknown[]): void {
+  expect(error).toBeInstanceOf(AggregateError);
+  const errors: unknown[] = error instanceof AggregateError ? error.errors : [];
+  expect(errors).toHaveLength(expected.length);
+  expected.forEach((item, index) => expect(errors[index]).toBe(item));
 }
 
 /** Makes any compilation fail, so that a defect cannot initialize the shared package. */
