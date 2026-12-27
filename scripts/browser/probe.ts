@@ -2,6 +2,7 @@
 // check of every parameter set and records what happened, without judging the policy.
 import type { Package } from "../../test/package/load.ts";
 import {
+  type KnownAnswer,
   type KnownAnswers,
   OPERATIONS,
   type Operation,
@@ -17,6 +18,8 @@ const equal = (result: unknown, expected: Uint8Array) =>
   result instanceof Uint8Array &&
   result.length === expected.length &&
   result.every((byte, index) => byte === expected[index]);
+
+type Installed = Package[KnownAnswer["exportName"]];
 
 /** A copy of nonempty `bytes` with the first byte changed. */
 function changed(bytes: Uint8Array): Uint8Array {
@@ -47,25 +50,23 @@ export function probe(installed: Package, answers: KnownAnswers): Omit<Probe, "v
   });
   try {
     for (const answer of answers) {
-      // Destructured, because the operations must not depend on `this`.
-      const { keygen, sign, verify, seedBytes, randomnessBytes, publicKeyBytes, signatureBytes } =
-        installed[answer.exportName];
       const seed = fromHex(answer.seed);
       const message = fromHex(answer.message);
       const context = fromHex(answer.context);
       const randomness = fromHex(answer.randomness);
       const publicKey = fromHex(answer.publicKey);
       const signature = fromHex(answer.signature);
-      const verifies = (options: Partial<Parameters<typeof verify>[0]>) =>
-        verify({ publicKey, message, context, signature, ...options });
+      const valid = { publicKey, message, context, signature };
 
-      const checks: Readonly<Record<Operation, () => boolean>> = {
-        lengths: () =>
+      // Each check destructures the set itself, because the operations must not depend on `this`
+      // and a missing set must fail each check.
+      const checks: Readonly<Record<Operation, (set: Installed) => boolean>> = {
+        lengths: ({ seedBytes, randomnessBytes, publicKeyBytes, signatureBytes }) =>
           seedBytes === seed.length &&
           randomnessBytes === randomness.length &&
           publicKeyBytes === publicKey.length &&
           signatureBytes === signature.length,
-        "short seed": () => {
+        "short seed": ({ keygen }) => {
           try {
             keygen(seed.subarray(1));
           } catch (error) {
@@ -76,18 +77,24 @@ export function probe(installed: Package, answers: KnownAnswers): Omit<Probe, "v
           }
           return false;
         },
-        "short signature": () => verifies({ signature: signature.subarray(1) }) === false,
-        keygen: () => equal(keygen(seed), publicKey),
-        sign: () => equal(sign({ seed, message, context, randomness }), signature),
-        verify: () => verifies({}) === true,
-        "invalid signature": () => verifies({ signature: changed(signature) }) === false,
-        "changed context": () => verifies({ context: changed(context) }) === false,
+        "short signature": ({ verify }) =>
+          verify({ ...valid, signature: signature.subarray(1) }) === false,
+        keygen: ({ keygen }) => equal(keygen(seed), publicKey),
+        sign: ({ sign }) => equal(sign({ seed, message, context, randomness }), signature),
+        verify: ({ verify }) => verify({ ...valid }) === true,
+        "invalid signature": ({ verify }) =>
+          verify({ ...valid, signature: changed(signature) }) === false,
+        "changed context": ({ verify }) =>
+          verify({ ...valid, context: changed(context) }) === false,
       };
       for (const operation of OPERATIONS) {
         const base = { set: answer.set, operation };
         compileError = undefined;
         try {
-          outcomes.push({ ...base, result: checks[operation]() ? "expected" : "unexpected" });
+          outcomes.push({
+            ...base,
+            result: checks[operation](installed[answer.exportName]) ? "expected" : "unexpected",
+          });
         } catch (error) {
           const { name, message: text } =
             error instanceof Error ? error : { name: typeof error, message: String(error) };

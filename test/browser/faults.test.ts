@@ -1,7 +1,7 @@
-// Breaks one served file at a time and checks in Playwright Chromium that the procedure reports the
-// failure where it happened, and never as a passing context or a blocked compilation. Each test
-// starts its own browser, so they run concurrently.
-import { chromium } from "playwright";
+// Breaks one served file at a time and checks that the procedure reports the failure where it
+// happened, and never as a passing context or a blocked compilation. Tests use Playwright Chromium
+// unless they name another engine. Each starts its own browser, so they run concurrently.
+import { type BrowserType, chromium, firefox, webkit } from "playwright";
 import { expect, test } from "vitest";
 
 import type { Open } from "../../scripts/benchmark/server.ts";
@@ -11,8 +11,11 @@ import { collectReports } from "../../scripts/browser/server.ts";
 import { collectIn, installedModule } from "./suite.ts";
 
 /** The first problem of each context under each policy, or "passed". */
-async function firstProblems(replace: Readonly<Record<string, string>>) {
-  const { collected } = await collectIn(chromium, { packageModule: installedModule(), replace });
+async function firstProblems(
+  replace: Readonly<Record<string, string>>,
+  type: BrowserType = chromium,
+) {
+  const { collected } = await collectIn(type, { packageModule: installedModule(), replace });
   const findings = findProblems(collected.pages);
   return Object.fromEntries(
     CONTEXTS.flatMap((context) =>
@@ -44,6 +47,37 @@ test.concurrent("reports a package that throws on evaluation as an import failur
 test.concurrent("reports a package module that does not link as an import failure in every context", async () => {
   expect(await firstProblems({ "/ml-dsa.js": 'export * from "/missing.js";\n' })).toEqual(
     everywhere(expect.stringMatching(/^import failure: /)),
+  );
+}, 60_000);
+
+// These engines send no error event for some of the workers, so the page has to time out.
+test.concurrent.for([
+  ["firefox", "does not link", firefox, 'export * from "/missing.js";\n'],
+  ["webkit", "throws", webkit, 'throw new Error("broken package");\n'],
+] as const)(
+  "reports in %s that a package which %s fails to import in every context",
+  { timeout: 60_000 },
+  async ([, , type, module]) => {
+    expect(await firstProblems({ "/ml-dsa.js": module }, type)).toEqual(
+      everywhere(expect.stringMatching(/^import failure: /)),
+    );
+  },
+);
+
+test.concurrent("reports a worker that ran but never replies as a communication failure", async () => {
+  const silent = `import { serve } from "/serve.ts";\nserve(() => new Promise(() => {}));\n`;
+  expect(await firstProblems({ "/worker.js": silent })).toEqual(
+    everywhere("passed", expect.stringMatching(/^communication failure: no reply within /)),
+  );
+}, 60_000);
+
+test.concurrent("names the set and operation when the package lacks a parameter set", async () => {
+  const lacking = {
+    "/real.js": installedModule().toString(),
+    "/ml-dsa.js": 'export { mlDsa44, mlDsa65 } from "/real.js";\n',
+  };
+  expect(await firstProblems(lacking)).toEqual(
+    everywhere(expect.stringMatching(/^ML-DSA-87 lengths: threw TypeError: /)),
   );
 }, 60_000);
 

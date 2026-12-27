@@ -1,6 +1,7 @@
 // Drives one page: probes the main thread and each kind of worker, posts the report and opens the
 // next page that the server names. The query gives the policy of the page and of the workers.
 import type { Context, ContextReport, Failure, PageReport, Policy, Probe } from "./model.ts";
+import { RECEIVED } from "./serve.ts";
 import { settle } from "./violations.ts";
 
 // The project compiles with the WebWorker library, which has no page globals.
@@ -105,33 +106,45 @@ function probeMainThread(): Promise<ContextReport> {
   });
 }
 
-/** Settles like `promise`, or rejects with `failure` if that takes longer than REPLY_MS. */
-function within<T>(promise: Promise<T>, failure: Stopped): Promise<T> {
+/** Settles like `promise`, or rejects with `failure()` if that takes longer than REPLY_MS. */
+function within<T>(promise: Promise<T>, failure: () => Stopped): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(failure), REPLY_MS);
+    const timer = setTimeout(() => reject(failure()), REPLY_MS);
     promise.then(resolve, reject).finally(() => clearTimeout(timer));
   });
 }
 
 /**
  * Starts `script` as a worker of the given kind, sends it a request and resolves with the reply.
- * An error before the reply rejects as an import failure, and a missing or unreadable reply as a
- * communication failure.
+ * An error or a request that the worker never acknowledges rejects as an import failure, because
+ * Firefox and WebKit do not report every module that fails. A missing or unreadable reply to an
+ * acknowledged request rejects as a communication failure.
  */
 async function ask(context: Exclude<Context, "main thread">, script: string): Promise<unknown> {
   const url = `/${script}.js?csp=${workerPolicy}`;
   const channel = new MessageChannel();
   let fail: (failure: Stopped) => void = () => {};
+  let acknowledged = false;
   const replied = new Promise((resolve, reject) => {
     fail = reject;
-    channel.port1.addEventListener("message", ({ data }) => resolve(data));
+    channel.port1.addEventListener("message", ({ data }) => {
+      if (data === RECEIVED) {
+        acknowledged = true;
+      } else {
+        resolve(data);
+      }
+    });
     channel.port1.addEventListener("messageerror", () => {
       reject(new Stopped("communication", "the reply could not be deserialized"));
     });
     channel.port1.start();
   });
   const reply = () =>
-    within(replied, new Stopped("communication", `no reply within ${REPLY_MS} ms`));
+    within(replied, () =>
+      acknowledged
+        ? new Stopped("communication", `no reply within ${REPLY_MS} ms`)
+        : new Stopped("import", `the module did not run within ${REPLY_MS} ms`),
+    );
   const failed = (event: Event) => {
     fail(new Stopped("import", "message" in event ? String(event.message) : `${event.type} event`));
   };
@@ -164,7 +177,7 @@ async function ask(context: Exclude<Context, "main thread">, script: string): Pr
           .catch((error: unknown) => {
             throw new Stopped("import", describe(error));
           }),
-        new Stopped("import", `the registration did not settle within ${REPLY_MS} ms`),
+        () => new Stopped("import", `the registration did not settle within ${REPLY_MS} ms`),
       );
       try {
         const worker = registration.installing ?? registration.waiting ?? registration.active;

@@ -43,13 +43,13 @@ The probe also records the size of the binary that the package passes to `WebAss
 
 Before a worker imports the package, the page starts a control worker of the same kind and policy, `/control.js`, which imports only the reply helper. The page reports each context that gives no probe result as one of these failures:
 
-| Failure       | Meaning                                                                                                                                                         |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Startup       | The control worker did not start, did not load its script or did not reply.                                                                                     |
-| Import        | The control worker replied, but the worker that imports the package failed to load, or its module threw.                                                        |
-| Communication | The worker loaded, but sent no reply within 10 seconds, a reply that cannot be read, or a reply that lacks a field of a probe result, such as the decoded size. |
+| Failure       | Meaning                                                                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Startup       | The control worker did not start, did not load its script or did not reply.                                                                                                       |
+| Import        | The control worker replied, but the worker that imports the package failed to load, its module threw, or the worker did not acknowledge the request within 10 seconds.            |
+| Communication | The worker acknowledged the request, but sent no reply within 10 seconds, a reply that cannot be read, or a reply that lacks a field of a probe result, such as the decoded size. |
 
-On the main thread, a module that does not load or throws is an import failure. None of these failures counts as passing evidence for either policy.
+On the main thread, a module that does not load or throws is an import failure. Firefox sends no error event for a dedicated or shared worker whose module does not link, and WebKit sends none for a shared worker whose module throws. The page reports those import failures after 10 seconds. None of these failures counts as passing evidence for either policy.
 
 The server records every request. A request for any file other than the pages, the scripts of the procedure and `/ml-dsa.js` fails the run. The server cannot see a request to another origin, so `connect-src 'self'` blocks those. Each context records its Content Security Policy violations from before the package loads. A worker stops 100 ms after its checks, when it replies. The main thread keeps recording until the page posts its report. Every violation fails the run, with one exception: under the blocking policy, Chromium and Firefox report each refused compilation as `script-src wasm-eval`. Together this shows that the package fetches no separate WebAssembly file from any origin. All three Playwright engines report a fetch from another origin in every context.
 
@@ -106,7 +106,7 @@ You need macOS, the development setup from [CONTRIBUTING.md](../CONTRIBUTING.md)
    The command prints a URL. Open it in the booted device:
 
    ```sh
-   xcrun simctl openurl booted <URL>
+   xcrun simctl openurl booted "<URL>"
    ```
 
    `--serve` works with any browser on the same machine. The server waits for the first request without a time limit. After that, it stops waiting if no request arrives for 60 seconds. The label is all that the evidence says about the browser, apart from its user agent, so make it exact.
