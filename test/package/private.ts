@@ -15,6 +15,8 @@ export interface Observed {
   readonly stackLow: number;
   readonly stackHigh: number;
   readonly heapBase: number;
+  /** The static data as instantiated, before the package runs. */
+  readonly staticData: Uint8Array;
   /** Address of the message slot, where the keygen wipe range ends. */
   readonly messageSlot: number;
 }
@@ -79,11 +81,13 @@ export function observe(exports: WebAssembly.Exports): Observed {
     throw new Error("memory is not an unshared WebAssembly.Memory");
   }
   const heapBase = address("__heap_base");
+  const stackHigh = address("__stack_high");
   return {
     exports,
     memory: new Uint8Array(memory.buffer),
     stackLow: address("__stack_low"),
-    stackHigh: address("__stack_high"),
+    stackHigh,
+    staticData: new Uint8Array(memory.buffer).slice(stackHigh, heapBase),
     heapBase,
     messageSlot: Math.ceil(heapBase / 16) * 16 + WORKSPACE.message.offset,
   };
@@ -226,12 +230,11 @@ export function sameBytes(
  * bytes. Returns a check that they are zero and that nothing else in memory changed.
  */
 export function prefill(instance: Observed, messageLength = 0): () => void {
-  const { memory, stackLow, stackHigh, heapBase, messageSlot } = instance;
+  const { memory, stackLow, stackHigh, heapBase, messageSlot, staticData } = instance;
   const end = messageSlot + messageLength;
   memory.fill(0xa5, stackLow, stackHigh);
   memory.fill(0xa5, heapBase, end);
   memory.fill(0x5a, end);
-  const staticData = memory.slice(stackHigh, heapBase);
   const beyond = memory.slice(end);
   return () => {
     expect(memory.subarray(stackLow, stackHigh).every((byte) => byte === 0)).toBe(true);
