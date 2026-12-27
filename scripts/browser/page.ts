@@ -116,9 +116,9 @@ function within<T>(promise: Promise<T>, failure: () => Stopped): Promise<T> {
 
 /**
  * Starts `script` as a worker of the given kind, sends it a request and resolves with the reply.
- * An error or a request that the worker never acknowledges rejects as an import failure, because
- * Firefox and WebKit do not report every module that fails. A missing or unreadable reply to an
- * acknowledged request rejects as a communication failure.
+ * An error before the worker acknowledges the request, or no acknowledgment, rejects as an import
+ * failure, because Firefox and WebKit do not report every module that fails. A later error, or a
+ * missing or unreadable reply, rejects as a communication failure.
  */
 async function ask(context: Exclude<Context, "main thread">, script: string): Promise<unknown> {
   const url = `/${script}.js?csp=${workerPolicy}`;
@@ -146,7 +146,8 @@ async function ask(context: Exclude<Context, "main thread">, script: string): Pr
         : new Stopped("import", `the module did not run within ${REPLY_MS} ms`),
     );
   const failed = (event: Event) => {
-    fail(new Stopped("import", "message" in event ? String(event.message) : `${event.type} event`));
+    const message = "message" in event ? String(event.message) : `${event.type} event`;
+    fail(new Stopped(acknowledged ? "communication" : "import", message));
   };
 
   switch (context) {

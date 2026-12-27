@@ -71,6 +71,43 @@ test.concurrent("reports a worker that ran but never replies as a communication 
   );
 }, 60_000);
 
+test.concurrent("reports an error after the acknowledgment as a communication failure", async () => {
+  const late = `import { serve } from "/serve.ts";
+serve(() => new Promise(() => setTimeout(() => { throw new Error("too late"); }, 100)));
+`;
+  const thrown = expect.stringMatching(/^communication failure: .*too late/);
+  expect(await firstProblems({ "/worker.js": late })).toEqual({
+    // Only a dedicated worker reports the error to the page.
+    ...everywhere("passed", expect.stringMatching(/^communication failure: no reply within /)),
+    "dedicated worker, permitting": thrown,
+    "dedicated worker, blocking": thrown,
+  });
+}, 60_000);
+
+test.concurrent("keeps a service worker alive until it has replied", async () => {
+  // Replies whether the browser still waits for the event when the reply is due.
+  const worker = `import { serve } from "/serve.ts";
+let waiting = false;
+if ("ExtendableEvent" in globalThis) {
+  const { waitUntil } = ExtendableEvent.prototype;
+  ExtendableEvent.prototype.waitUntil = function (promise) {
+    waiting = true;
+    waitUntil.call(this, promise.finally(() => { waiting = false; }));
+  };
+}
+serve(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  return waiting ? "waiting" : "not waiting";
+});
+`;
+  const waiting = 'communication failure: unexpected reply "waiting"';
+  expect(await firstProblems({ "/worker.js": worker })).toEqual({
+    ...everywhere("passed", 'communication failure: unexpected reply "not waiting"'),
+    "service worker, permitting": waiting,
+    "service worker, blocking": waiting,
+  });
+}, 60_000);
+
 test.concurrent("names the set and operation when the package lacks a parameter set", async () => {
   const lacking = {
     "/real.js": installedModule().toString(),

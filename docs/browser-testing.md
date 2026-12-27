@@ -43,11 +43,11 @@ The probe also records the size of the binary that the package passes to `WebAss
 
 Before a worker imports the package, the page starts a control worker of the same kind and policy, `/control.js`, which imports only the reply helper. The page reports each context that gives no probe result as one of these failures:
 
-| Failure       | Meaning                                                                                                                                                                           |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Startup       | The control worker did not start, did not load its script or did not reply.                                                                                                       |
-| Import        | The control worker replied, but the worker that imports the package failed to load, its module threw, or the worker did not acknowledge the request within 10 seconds.            |
-| Communication | The worker acknowledged the request, but sent no reply within 10 seconds, a reply that cannot be read, or a reply that lacks a field of a probe result, such as the decoded size. |
+| Failure       | Meaning                                                                                                                                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Startup       | The control worker did not start, did not load its script or did not reply.                                                                                                                                     |
+| Import        | The control worker replied, but the worker that imports the package failed to load, its module threw, or the worker did not acknowledge the request within 10 seconds.                                          |
+| Communication | The worker acknowledged the request, but then threw an uncaught error, sent no reply within 10 seconds, a reply that cannot be read, or a reply that lacks a field of a probe result, such as the decoded size. |
 
 On the main thread, a module that does not load or throws is an import failure. Firefox sends no error event for a dedicated or shared worker whose module does not link, and WebKit sends none for a shared worker whose module throws. The page reports those import failures after 10 seconds. None of these failures counts as passing evidence for either policy.
 

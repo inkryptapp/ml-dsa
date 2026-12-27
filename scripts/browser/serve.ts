@@ -10,7 +10,11 @@ export function serve(answer: () => unknown): void {
     const port = "ports" in event && Array.isArray(event.ports) ? event.ports[0] : undefined;
     if (port instanceof MessagePort) {
       port.postMessage(RECEIVED);
-      void Promise.resolve(answer()).then((reply) => port.postMessage(reply));
+      const answered = Promise.resolve(answer()).then((reply) => port.postMessage(reply));
+      // Otherwise the browser may stop a service worker once this handler returns.
+      if ("waitUntil" in event && typeof event.waitUntil === "function") {
+        event.waitUntil(answered);
+      }
     }
   };
   if ("onconnect" in globalThis) {
