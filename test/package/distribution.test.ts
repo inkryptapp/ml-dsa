@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import ts from "typescript-5.7";
 import { describe, expect, inject, test } from "vitest";
 
 import { UPSTREAM_COMMIT } from "../../scripts/wasm/module.ts";
@@ -111,12 +112,17 @@ describe("installed tarball", () => {
   });
 
   test("declares only the public types and the three parameter sets", () => {
-    const exported = readInstalled("dist/index.d.ts")
-      .split("\n")
-      .filter((line) => /^export\b/.test(line))
-      .map((line) => /^export (?:interface|declare const) (\w+)\b/.exec(line)?.[1] ?? line);
+    // A declaration file also exports what it declares without `export`, so check every statement.
+    const source = ts.createSourceFile(
+      "index.d.ts",
+      readInstalled("dist/index.d.ts"),
+      ts.ScriptTarget.ES2022,
+    );
+    const declared = source.statements
+      .map((statement) => statement.getText(source))
+      .map((text) => /^export (?:interface|declare const) (\w+)\b/.exec(text)?.[1] ?? text);
 
-    expect(exported.sort()).toEqual([
+    expect(declared.sort()).toEqual([
       "MlDsa",
       "SignOptions",
       "VerifyOptions",

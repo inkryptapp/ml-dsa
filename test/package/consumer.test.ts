@@ -111,23 +111,10 @@ export async function verifyNatively(key: CryptoKey): Promise<boolean> {
 }
 `;
 
-/** The files of the ES libraries, including those that they reference. */
-const ES_LIBRARIES = String.raw`lib\.(es5|es20\d\d(\.\w+)*|decorators(\.legacy)?)\.d\.ts`;
-
-/** Each consumer, its libraries and the names of the library files that it may load. */
+/** Each consumer and its libraries. */
 const CONSUMERS = [
-  [
-    "only the ES libraries",
-    PORTABLE,
-    ["ES2022", "ES2024.ArrayBuffer"],
-    new RegExp(`^${ES_LIBRARIES}$`),
-  ],
-  [
-    "the DOM library",
-    PAGE,
-    ["ES2022", "ES2024.ArrayBuffer", "DOM"],
-    new RegExp(`^(${ES_LIBRARIES}|lib\\.dom\\.d\\.ts)$`),
-  ],
+  ["only the ES libraries", PORTABLE, ["ES2022", "ES2024.ArrayBuffer"]],
+  ["the DOM library", PAGE, ["ES2022", "ES2024.ArrayBuffer", "DOM"]],
 ] as const;
 
 describe.for(COMPILERS)("with %s", { timeout: 60_000 }, ([, compiler, version]) => {
@@ -140,11 +127,18 @@ describe.for(COMPILERS)("with %s", { timeout: 60_000 }, ([, compiler, version]) 
     return { status, output: stdout + stderr };
   };
 
+  /** The names of the files that a project loads. */
+  const loadedBy = (project: string) =>
+    runTsc("--listFilesOnly", "--project", project)
+      .output.trim()
+      .split("\n")
+      .map((file) => basename(file));
+
   test("runs the expected compiler", () => {
     expect(runTsc("--version").output.trim()).toMatch(version);
   });
 
-  test.for(CONSUMERS)("compiles a strict consumer with %s", ([library, code, lib, libraries]) => {
+  test.for(CONSUMERS)("compiles a strict consumer with %s", ([library, code, lib]) => {
     const directory = join(consumerDir, "consumers", `${compiler} ${library}`.replaceAll(" ", "-"));
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, "consumer.ts"), code);
@@ -165,16 +159,15 @@ describe.for(COMPILERS)("with %s", { timeout: 60_000 }, ([, compiler, version]) 
         files: ["consumer.ts"],
       }),
     );
+    // The same project without the package.
+    const baseline = join(directory, "baseline.json");
+    writeFileSync(join(directory, "baseline.ts"), "export {};\n");
+    writeFileSync(baseline, JSON.stringify({ extends: "./tsconfig.json", files: ["baseline.ts"] }));
 
     expect(runTsc("--project", directory)).toEqual({ status: 0, output: "" });
-    // The declarations reference no other files, such as host libraries.
-    const loaded = runTsc("--listFilesOnly", "--project", directory)
-      .output.trim()
-      .split("\n")
-      .map((file) => basename(file));
-    expect(loaded.filter((file) => !libraries.test(file)).sort()).toEqual([
-      "consumer.ts",
-      "index.d.ts",
-    ]);
+    // The declarations load no other files, such as further libraries.
+    const libraries = loadedBy(baseline).filter((file) => file !== "baseline.ts");
+    expect(libraries).toContain("lib.es2022.d.ts");
+    expect(loadedBy(directory).sort()).toEqual([...libraries, "consumer.ts", "index.d.ts"].sort());
   });
 });
