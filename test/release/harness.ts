@@ -23,9 +23,13 @@ const root = join(import.meta.dirname, "..", "..");
 // job reads it from the npm installation it runs.
 let realSemver: string | undefined;
 function semverOfRealNpm(): string {
+  // npm names its own entry point in npm_execpath. `npm root --global` follows a custom prefix.
   realSemver ??= join(
-    execFileSync("npm", ["root", "--global"], { encoding: "utf8" }).trim(),
-    "npm",
+    execFileSync("npm", ["exec", "--call", "node -p process.env.npm_execpath"], {
+      encoding: "utf8",
+    }).trim(),
+    "..",
+    "..",
     "node_modules",
     "semver",
   );
