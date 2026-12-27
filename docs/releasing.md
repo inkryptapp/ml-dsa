@@ -116,7 +116,7 @@ Approve only after every check in this section passes. Missing or inconsistent e
 2. Open the run page and confirm that every job passed and that the run SHA is the reviewed release commit. Compare the package, version, commit and workflow that the script prints with the run.
 3. Confirm that GitHub private vulnerability reporting is turned on and verified, and that the reporting route in [`SECURITY.md`](../SECURITY.md) is correct. Follow [For maintainers: turn on private reporting](../SECURITY.md#for-maintainers-turn-on-private-reporting) and record its date and result with the release evidence. This applies to every approval, including the first release.
 4. Open the build audit and real-browser evidence URLs from the record. Confirm that they cover this commit or, for `reuse`, that the reuse rule applies.
-5. Open the provenance transparency log entry that the script prints. Confirm that its subject is `pkg:npm/ml-dsa@<version>` with the SHA-512 digest that the script prints, and that it names repository `inkryptapp/ml-dsa`, workflow `.github/workflows/release.yml` on `refs/heads/main`, the reviewed commit and the run ID.
+5. Open the provenance transparency log entry that the script prints. Confirm that its signing certificate names repository `inkryptapp/ml-dsa`, workflow `.github/workflows/release.yml` on `refs/heads/main`, the reviewed commit and the run ID. The entry holds only a hash of the signed provenance statement, so it does not show the package or its digest. Publication verification after approval has to confirm that the attestation npm publishes names `pkg:npm/ml-dsa@<version>` with the SHA-512 digest that the script prints.
 6. Approve that stage ID, and only that one, with npm 2FA:
 
    ```sh
