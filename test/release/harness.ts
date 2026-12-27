@@ -133,7 +133,10 @@ if (answer.download) {
   stdout = json ? "" : name + "\\n";
 }
 process.stdout.write(stdout);
-process.stderr.write(answer.stderr ?? "");
+// Like npm, log nothing when the configuration is silent, unless the command sets a level.
+const silent = process.env.npm_config_loglevel === "silent" &&
+  !args.some((arg) => arg.startsWith("--loglevel="));
+process.stderr.write(silent ? "" : answer.stderr ?? "");
 process.exit(answer.status ?? 0);
 `;
 

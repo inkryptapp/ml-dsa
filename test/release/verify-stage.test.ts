@@ -117,6 +117,23 @@ describe.skipIf(process.platform === "win32")("verifying a stage before npm appr
     expect(result.stderr).toMatch(/stage has tag next, not latest/);
   });
 
+  it.for(["stage view", "stage download"])(
+    "shows npm's own error when %s fails, even if npm is set to silent",
+    (command) => {
+      const fixture = stagedRun();
+      fixture.env["npm_config_loglevel"] = "silent";
+      const error = "npm error code ECONNRESET\n";
+      fixture.scenario.answers[command] = { status: 1, stderr: error };
+
+      const result = verify(fixture);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(error);
+      expect(result.stderr).toMatch(/Cannot (view|download) stage/);
+      expect(result.stdout).not.toContain("npm stage approve");
+    },
+  );
+
   it("stops on a stage ID the run did not submit, such as the local candidate", () => {
     const fixture = stagedRun();
 

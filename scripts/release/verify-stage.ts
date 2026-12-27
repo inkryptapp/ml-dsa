@@ -71,22 +71,28 @@ await main(() => {
   }
 
   const registry = `--registry=${PUBLIC_REGISTRY}`;
-  const viewed = npm(["stage", "view", stageId, "--json", registry]);
-  const tag = get(parseJson(viewed.stdout), "tag");
+  // Shows npm's errors even when the npm configuration silences them.
+  const loglevel = "--loglevel=error";
+  const viewed = npm(["stage", "view", stageId, "--json", registry, loglevel]);
   if (viewed.status !== 0) {
-    throw new Stop([`Cannot view stage ${stageId}. Sign in with npm and retry.`]);
+    process.stderr.write(viewed.stderr);
+    throw new Stop([
+      `Cannot view stage ${stageId}. Resolve the npm error, such as a missing sign-in, and retry.`,
+    ]);
   }
+  const tag = get(parseJson(viewed.stdout), "tag");
   if (tag !== DIST_TAG) {
     reasons.push(`The stage has tag ${String(tag)}, not ${DIST_TAG}`);
   }
 
   const directory = mkdtempSync(join(tmpdir(), "ml-dsa-stage-"));
   // --no-json keeps the file name on stdout even when the npm configuration turns json on.
-  const downloaded = npm(["stage", "download", stageId, "--no-json", registry], {
+  const downloaded = npm(["stage", "download", stageId, "--no-json", registry, loglevel], {
     cwd: directory,
   });
   const file = downloaded.stdout.trim().split("\n").at(-1) ?? "";
   if (downloaded.status !== 0 || file === "") {
+    process.stderr.write(downloaded.stderr);
     throw new Stop([...reasons, `Cannot download stage ${stageId}. Retry the verification.`]);
   }
   const bytes = readFileSync(join(directory, basename(file)));
