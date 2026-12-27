@@ -27,19 +27,26 @@ import type { VerifyOptions } from "ml-dsa";
 ${EXACT}
 /** Holds only if every check is true. */
 type Holds<Checks extends readonly true[]> = Checks;
-type Operation = "keygen" | "sign" | "verify";
+/** The members of a type, however it is declared. */
+type Shape<T> = { [Key in keyof T]: T[Key] };
 
 export type Surface = Holds<[
   Exact<keyof typeof all, "mlDsa44" | "mlDsa65" | "mlDsa87">,
-  Exact<[MlDsa["seedBytes"], MlDsa["randomnessBytes"]], [32, 32]>,
-  Exact<[MlDsa["publicKeyBytes"], MlDsa["signatureBytes"]], [number, number]>,
-  // Whole function types, since Parameters and ReturnType see only the last overload.
-  Exact<MlDsa["keygen"], (seed: Uint8Array) => Uint8Array<ArrayBuffer>>,
-  Exact<MlDsa["sign"], (options: SignOptions) => Uint8Array<ArrayBuffer>>,
-  Exact<MlDsa["verify"], (options: VerifyOptions) => boolean>,
-  Exact<Pick<typeof mlDsa44, Operation>, Pick<MlDsa, Operation>>,
-  Exact<Pick<typeof mlDsa65, Operation>, Pick<MlDsa, Operation>>,
-  Exact<Pick<typeof mlDsa87, Operation>, Pick<MlDsa, Operation>>,
+  Exact<Shape<typeof mlDsa44>, Shape<MlDsa & { readonly publicKeyBytes: 1312; readonly signatureBytes: 2420 }>>,
+  Exact<Shape<typeof mlDsa65>, Shape<MlDsa & { readonly publicKeyBytes: 1952; readonly signatureBytes: 3309 }>>,
+  Exact<Shape<typeof mlDsa87>, Shape<MlDsa & { readonly publicKeyBytes: 2592; readonly signatureBytes: 4627 }>>,
+  Exact<
+    MlDsa,
+    {
+      readonly seedBytes: 32;
+      readonly randomnessBytes: 32;
+      readonly publicKeyBytes: number;
+      readonly signatureBytes: number;
+      readonly keygen: (seed: Uint8Array) => Uint8Array<ArrayBuffer>;
+      readonly sign: (options: SignOptions) => Uint8Array<ArrayBuffer>;
+      readonly verify: (options: VerifyOptions) => boolean;
+    }
+  >,
   Exact<
     SignOptions,
     {
@@ -58,13 +65,9 @@ export type Surface = Holds<[
       readonly context?: Uint8Array | undefined;
     }
   >,
-  Exact<
-    keyof MlDsa,
-    "seedBytes" | "randomnessBytes" | "publicKeyBytes" | "signatureBytes" | "keygen" | "sign" | "verify"
-  >,
 ]>;
 
-const sets: readonly MlDsa[] = [mlDsa44, mlDsa65, mlDsa87];
+export const sets: readonly MlDsa[] = [mlDsa44, mlDsa65, mlDsa87];
 export const literals: readonly [1312, 2420, 1952, 3309, 2592, 4627, 32, 32] = [
   mlDsa44.publicKeyBytes,
   mlDsa44.signatureBytes,
@@ -75,31 +78,13 @@ export const literals: readonly [1312, 2420, 1952, 3309, 2592, 4627, 32, 32] = [
   mlDsa87.seedBytes,
   mlDsa87.randomnessBytes,
 ];
-{
-  const { sign } = mlDsa65;
+// Exact ignores "this" parameters. Destructured calls reject them.
+for (const { keygen, sign, verify } of [mlDsa44, mlDsa65, mlDsa87]) {
   const seed = new Uint8Array(32);
-  const message = new Uint8Array(new SharedArrayBuffer(3));
-  const randomness = new Uint8Array(32);
-  const signOptions: SignOptions = { seed, message, randomness, context: undefined };
-  const signature: Uint8Array<ArrayBuffer> = sign(signOptions);
-  const signatures: readonly Uint8Array<ArrayBuffer>[] = sets.map((set) =>
-    set.sign({ seed, message, randomness, context: new Uint8Array(1) }),
-  );
-  signOptions.seed[0] = 1;
+  const publicKey = keygen(seed);
+  const signature = sign({ seed, message: seed, randomness: seed, context: undefined });
+  verify({ publicKey, message: seed, signature, context: undefined });
 }
-const { keygen } = mlDsa65;
-export const publicKey: Uint8Array<ArrayBuffer> = keygen(new Uint8Array(32));
-export const fromShared: Uint8Array<ArrayBuffer> = mlDsa44.keygen(new Uint8Array(new SharedArrayBuffer(32)));
-
-const { verify } = mlDsa65;
-const verifyOptions: VerifyOptions = {
-  publicKey,
-  message: new Uint8Array(),
-  signature: new Uint8Array(3309),
-  context: undefined,
-};
-export const valid: boolean = verify(verifyOptions);
-export const withoutContext: boolean = verify({ publicKey, message: publicKey, signature: publicKey });
 
 // @ts-expect-error The lengths are readonly.
 mlDsa44.publicKeyBytes = 1312;
