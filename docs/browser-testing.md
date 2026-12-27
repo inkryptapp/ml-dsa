@@ -67,7 +67,7 @@ A service worker rejects a module graph with top-level `await` in Chromium and F
 pnpm exec playwright install --only-shell chromium firefox webkit
 ```
 
-On Linux, add `--with-deps`. CI does this in `.github/workflows/test.yml`.
+On Linux, add `--with-deps`. CI does this in `.github/workflows/checks.yml`.
 
 | File                                                                                   | What it tests                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

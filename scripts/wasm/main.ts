@@ -2,6 +2,8 @@
 //
 //   node scripts/wasm/main.ts build    regenerate src/generated/mldsa-wasm.ts
 //   node scripts/wasm/main.ts verify   rebuild and compare with the committed bytes
+//   node scripts/wasm/main.ts verify --tarball <path>
+//                                      also compare with the module in a packed npm tarball
 //
 // Both require the submodule at the pinned commit and clean build inputs. Both also
 // disassemble the rebuilt module in the image and check its worst-case stack use against the
@@ -15,6 +17,7 @@ import {
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 
 import {
   IMAGE,
@@ -27,6 +30,7 @@ import {
   UPSTREAM_PATH,
   checkModule,
   renderReference,
+  verifyPackedModule,
   verifyReference,
 } from "./module.ts";
 import { AUDITED_SHA256, analyzeStack, checkStack } from "./stack.ts";
@@ -181,13 +185,26 @@ function disassemble(docker: string, module: Uint8Array): string {
   ).stdout.toString("utf8");
 }
 
-const command = process.argv[2];
-if (command !== "build" && command !== "verify") {
-  console.error("usage: node scripts/wasm/main.ts build|verify");
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { tarball: { type: "string" } },
+});
+const [command] = positionals;
+const { tarball } = values;
+if (
+  positionals.length !== 1 ||
+  !(command === "verify" || (command === "build" && tarball === undefined))
+) {
+  console.error("usage: node scripts/wasm/main.ts build | verify [--tarball <path>]");
   process.exit(2);
 }
 
 const referencePath = join(root, REFERENCE_PATH);
+// Read before the build, so that a wrong path fails at once.
+const packed =
+  tarball === undefined
+    ? undefined
+    : text("tar", ["-xzOf", resolve(tarball), "package/dist/index.js"]);
 
 checkInputs();
 const docker = containerCli();
@@ -231,4 +248,8 @@ if (command === "build") {
     );
   }
   console.log(`${REFERENCE_PATH} matches the rebuilt module`);
+  if (tarball !== undefined && packed !== undefined) {
+    verifyPackedModule(bytes, packed, tarball);
+    console.log(`${tarball} embeds the rebuilt module`);
+  }
 }

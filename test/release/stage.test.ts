@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -8,9 +8,11 @@ import {
   type Fixture,
   RELEASE_SHA,
   STAGE_ID,
+  TESTS,
   TLOG,
   commands,
   createFixture,
+  editEvidence,
   makeTarball,
   readRecord,
   stagedOutput,
@@ -66,6 +68,12 @@ describe.skipIf(process.platform === "win32")("staging the tested tarball", () =
         matrix: "full",
         source: "https://github.com/inkryptapp/ml-dsa/issues/41#issuecomment-1",
       },
+      checks: [
+        { check: "quality" },
+        { check: "wasm", tarballSha256: fixture.sha256 },
+        { check: "test-node-22", tarballSha256: fixture.sha256, tests: TESTS },
+        { check: "test-node-lts", tarballSha256: fixture.sha256, tests: TESTS },
+      ],
       stage: { outcome: "staged", id: STAGE_ID, transparencyLog: TLOG },
     });
     expect(readFileSync(join(fixture.dir, "summary.md"), "utf8")).toContain(STAGE_ID);
@@ -92,38 +100,41 @@ describe.skipIf(process.platform === "win32")("staging the tested tarball", () =
     expectStopBeforeSubmission(fixture, /Missing evidence from the test-node-lts check/);
   });
 
-  it("stops when a release check tested other bytes", () => {
-    const fixture = createFixture();
-    writeFileSync(
-      join(fixture.evidenceDir, "test-node-22.json"),
-      JSON.stringify({
-        check: "test-node-22",
-        node: "v22.22.1",
-        tarballSha256: "f".repeat(64),
-        browsers: BROWSERS,
-      }),
-    );
+  it.each(["wasm", "test-node-22", "test-node-lts"])(
+    "stops when the %s check tested other bytes",
+    (check) => {
+      const fixture = createFixture();
+      editEvidence(fixture, check, { tarballSha256: "f".repeat(64) });
 
-    expectStopBeforeSubmission(fixture, /test-node-22 check did not test the tarball/);
-  });
+      expectStopBeforeSubmission(
+        fixture,
+        new RegExp(`${check} check tested the tarball with SHA-256 f{64}, not [0-9a-f]{64}`),
+      );
+    },
+  );
 
   it("stops when a release check did not record every browser engine", () => {
     const fixture = createFixture();
-    const { webkit: _, ...browsers } = BROWSERS;
-    writeFileSync(
-      join(fixture.evidenceDir, "test-node-lts.json"),
-      JSON.stringify({
-        check: "test-node-lts",
-        node: "v24.11.0",
-        tarballSha256: fixture.sha256,
-        browsers,
-      }),
-    );
+    editEvidence(fixture, "test-node-lts", { browsers: { ...BROWSERS, webkit: undefined } });
 
-    expectStopBeforeSubmission(
-      fixture,
-      /test-node-lts check did not test the tarball .* in chromium, firefox, webkit/,
-    );
+    expectStopBeforeSubmission(fixture, /test-node-lts check did not record a webkit version/);
+  });
+
+  it("stops when a release check did not pass every vector", () => {
+    const fixture = createFixture();
+    const vectors = { ...TESTS.vectors, keygen: { ...TESTS.vectors.keygen, "ML-DSA-65": 24 } };
+    editEvidence(fixture, "test-node-22", { tests: { ...TESTS, vectors } });
+
+    expectStopBeforeSubmission(fixture, /test-node-22 check did not pass the vectors of spec #21/);
+  });
+
+  it("stops when the tarball is not named for the release version", () => {
+    const fixture = createFixture();
+    const renamed = join(dirname(fixture.tarball), "ml-dsa-0.4.0.tgz");
+    renameSync(fixture.tarball, renamed);
+    fixture.env["RELEASE_TARBALL"] = renamed;
+
+    expectStopBeforeSubmission(fixture, /absolute path of the tested ml-dsa-0\.5\.0\.tgz/);
   });
 
   it.each([

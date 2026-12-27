@@ -12,10 +12,10 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
+import { CHECK_NAMES, readEvidence } from "./checks.ts";
 import {
   DIST_TAG,
   PUBLIC_REGISTRY,
-  REQUIRED_CHECKS,
   Stop,
   UUID,
   digests,
@@ -23,7 +23,6 @@ import {
   main,
   npm,
   parseJson,
-  testedTarball,
 } from "./release.ts";
 
 await main(() => {
@@ -54,16 +53,13 @@ await main(() => {
 
   const reasons: string[] = [];
   const sha256 = String(get(record, "tarball", "sha256"));
-  const checks = get(record, "checks");
-  for (const [check, { testsTarball }] of Object.entries(REQUIRED_CHECKS)) {
-    const passed =
-      Array.isArray(checks) &&
-      checks.some(
-        (entry: unknown) =>
-          get(entry, "check") === check && (!testsTarball || testedTarball(entry, sha256)),
-      );
-    if (!passed) {
-      reasons.push(`The record has no passed ${check} check of the tested tarball`);
+  const recorded = get(record, "checks");
+  const entries: unknown[] = Array.isArray(recorded) ? recorded : [];
+  for (const check of CHECK_NAMES) {
+    const entry = entries.find((candidate) => get(candidate, "check") === check);
+    const result = readEvidence(check, entry, sha256);
+    if (Array.isArray(result)) {
+      reasons.push(...result);
     }
   }
   if (reasons.length > 0) {

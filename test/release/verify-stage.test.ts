@@ -181,7 +181,37 @@ describe.skipIf(process.platform === "win32")("verifying a stage before npm appr
     const result = verify(fixture);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/record has no passed test-node-22 check of the tested tarball/);
+    expect(result.stderr).toMatch(/test-node-22 check did not record a firefox version/);
+  });
+
+  it.each([
+    [
+      "the tested vectors",
+      "test-node-lts",
+      /,"vectors":\{.*?\}\}/,
+      "The test-node-lts check did not pass the vectors of spec #21",
+    ],
+    [
+      "the tarball of the WebAssembly check",
+      "wasm",
+      /,"tarballSha256":"[0-9a-f]+"/,
+      "The wasm check tested the tarball with SHA-256 undefined",
+    ],
+  ])("stops when the record lacks %s", (_, check, field, reason) => {
+    const fixture = stagedRun();
+    editRecord(fixture, (record) => {
+      record["checks"] = JSON.parse(
+        JSON.stringify(record["checks"]).replace(
+          new RegExp(`("check":"${check}".*?)${field.source}`),
+          "$1",
+        ),
+      );
+    });
+
+    const result = verify(fixture);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(reason);
   });
 
   it("stops when the record lacks a required result", () => {
@@ -193,6 +223,6 @@ describe.skipIf(process.platform === "win32")("verifying a stage before npm appr
     const result = verify(fixture);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/record has no passed test-node-22 check/);
+    expect(result.stderr).toMatch(/Missing evidence from the test-node-22 check/);
   });
 });

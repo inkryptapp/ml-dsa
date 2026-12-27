@@ -1,6 +1,6 @@
-// In a release check, ML_DSA_TARBALL names the release tarball. This proves that the package the
-// suite installed and tested holds exactly that tarball's files and bytes, however the global
-// setup obtained it. The release evidence requires this test to have passed.
+// In CI and in a release, ML_DSA_TARBALL names the tarball that every check of the package uses.
+// This proves that the package the suite installed and tested holds exactly that tarball's files and
+// bytes, however the global setup obtained it. The evidence of the test checks requires it to pass.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { join, relative } from "node:path";
 
 import { expect, inject, it, onTestFinished } from "vitest";
 
-import { INSTALLED_TARBALL_TEST } from "../../scripts/release/release.ts";
+import { INSTALLED_TARBALL_TEST } from "../../scripts/release/checks.ts";
 
 const tarball = process.env["ML_DSA_TARBALL"];
 

@@ -1,10 +1,13 @@
-// Release identity, evidence and tooling rules shared by the release workflow and the
-// maintainer's scripts. docs/releasing.md describes the procedure they enforce.
+// Release identity, dispatch and tooling rules shared by the release workflow and the
+// maintainer's scripts. checks.ts holds the rules for the evidence of the checks.
+// docs/releasing.md describes the procedure they enforce.
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
+import type { CheckEvidence } from "./checks.ts";
 
 export const PACKAGE = "ml-dsa";
 export const REPOSITORY = "inkryptapp/ml-dsa";
@@ -15,37 +18,8 @@ export const PUBLIC_REGISTRY = "https://registry.npmjs.org/";
 export const NODE_MINIMUM = "22.14.0";
 export const NPM_MINIMUM = "11.15.0";
 
-/** Release checks whose evidence must exist before submission, and whether each one tests the tarball. */
-export const REQUIRED_CHECKS: Readonly<Record<string, { testsTarball: boolean }>> = {
-  quality: { testsTarball: false },
-  wasm: { testsTarball: false },
-  "test-node-22": { testsTarball: true },
-  "test-node-lts": { testsTarball: true },
-};
-
-/** Title of the test that proves the suite installed exactly the release tarball. */
-export const INSTALLED_TARBALL_TEST =
-  "the installed package holds exactly the files and bytes of the release tarball";
-
 export const BROWSER_MATRICES = ["full", "current-stable", "reuse"] as const;
 export type BrowserMatrix = (typeof BROWSER_MATRICES)[number];
-
-/** What a release check job reports about itself after it passed. */
-export interface CheckEvidence {
-  check: string;
-  node: string;
-  tarballSha256?: string;
-  browsers?: Browsers;
-}
-
-export const ENGINES = ["chromium", "firefox", "webkit"] as const;
-
-/** Versions of the Playwright browser engines a check ran. */
-export interface Browsers {
-  chromium: string;
-  firefox: string;
-  webkit: string;
-}
 
 export type StageOutcome =
   | { outcome: "submitting" }
@@ -202,53 +176,6 @@ export function confirmDispatch(env: Env): Dispatch {
     buildAudit: env["BUILD_AUDIT"] ?? "",
     browserEvidence: { matrix, source: env["BROWSER_EVIDENCE"] ?? "" },
   };
-}
-
-/** Tells whether check evidence shows a test of the tarball `sha256` in every browser engine. */
-export function testedTarball(entry: unknown, sha256: string): boolean {
-  return (
-    get(entry, "tarballSha256") === sha256 &&
-    ENGINES.every((engine) => {
-      const version = get(entry, "browsers", engine);
-      return typeof version === "string" && version !== "";
-    })
-  );
-}
-
-/** Reads the evidence each release check left and requires every check to have tested `sha256`. */
-export function collectEvidence(directory: string, sha256: string): CheckEvidence[] {
-  const reasons: string[] = [];
-  const evidence: CheckEvidence[] = [];
-  for (const [check, { testsTarball }] of Object.entries(REQUIRED_CHECKS)) {
-    const path = join(directory, `${check}.json`);
-    const entry = existsSync(path) ? parseJson(readFileSync(path, "utf8")) : undefined;
-    const node = get(entry, "node");
-    if (get(entry, "check") !== check || typeof node !== "string") {
-      reasons.push(`Missing evidence from the ${check} check`);
-    } else if (!testsTarball) {
-      evidence.push({ check, node });
-    } else if (!testedTarball(entry, sha256)) {
-      reasons.push(
-        `The ${check} check did not test the tarball with SHA-256 ${sha256} in ${ENGINES.join(", ")}`,
-      );
-    } else {
-      const browser = (engine: string) => String(get(entry, "browsers", engine));
-      evidence.push({
-        check,
-        node,
-        tarballSha256: sha256,
-        browsers: {
-          chromium: browser("chromium"),
-          firefox: browser("firefox"),
-          webkit: browser("webkit"),
-        },
-      });
-    }
-  }
-  if (reasons.length > 0) {
-    throw new Stop(reasons);
-  }
-  return evidence;
 }
 
 export interface NpmResult {

@@ -11,6 +11,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
 
+import { collectEvidence } from "./checks.ts";
 import {
   DIST_TAG,
   PACKAGE,
@@ -21,7 +22,6 @@ import {
   Stop,
   UUID,
   checkTooling,
-  collectEvidence,
   confirmDispatch,
   digests,
   get,
@@ -78,8 +78,9 @@ await main(() => {
   }
 
   const tarball = env["RELEASE_TARBALL"] ?? "";
-  if (!isAbsolute(tarball) || !tarball.endsWith(".tgz")) {
-    throw new Stop(["RELEASE_TARBALL must be the absolute path of the tested .tgz file"]);
+  const file = `${PACKAGE}-${dispatch.version}.tgz`;
+  if (!isAbsolute(tarball) || basename(tarball) !== file) {
+    throw new Stop([`RELEASE_TARBALL must be the absolute path of the tested ${file}`]);
   }
   const bytes = readFileSync(tarball);
   const digest = digests(bytes);
@@ -96,7 +97,7 @@ await main(() => {
     ...dispatch,
     package: PACKAGE,
     distTag: DIST_TAG,
-    tarball: { file: basename(tarball), sha256: digest.sha256, integrity: digest.integrity },
+    tarball: { file, sha256: digest.sha256, integrity: digest.integrity },
     tooling,
     checks,
     stage: { outcome: "submitting" },

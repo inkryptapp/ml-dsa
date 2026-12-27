@@ -1,96 +1,59 @@
-// Records the evidence of one passed release check for the staging job.
+// Records the evidence of one passed check for the merge gate and the staging job.
 //
-//   node scripts/release/evidence.ts <check> <out-dir> [--tarball <path> --report <vitest.json>]
+//   node scripts/release/evidence.ts quality <out-dir>
+//   node scripts/release/evidence.ts wasm <out-dir> --tarball <path>
+//   node scripts/release/evidence.ts test-node-<22|lts> <out-dir> --tarball <path> --report <path>
 //
-// Writes <out-dir>/<check>.json with the Node.js version. A check that tests the release tarball
-// also names the tarball and the Vitest JSON report of its run. The report must show a passed run
-// in which the installed-tarball test passed, which proves the suite tested exactly that file, and
-// in which the package's browser test files passed for each Playwright engine. The evidence then
-// holds the tarball's SHA-256 and the version of each engine. The release workflow runs this as
-// the last step of each check job.
+// Writes <out-dir>/<check>.json with the Node.js version, the SHA-256 of the tested tarball and,
+// for a check that runs the suite, the browser engine versions and test results. The report is the
+// Vitest JSON report of that run. It must show every required test and every pinned vector passed,
+// no undocumented skip and the Node.js version that runs this script. .github/workflows/checks.yml runs this as the last step of each check.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import {
+  CHECK_NAMES,
   type CheckEvidence,
-  INSTALLED_TARBALL_TEST,
   REQUIRED_CHECKS,
-  Stop,
-  digests,
-  get,
-  main,
-  parseJson,
-} from "./release.ts";
+  readSuite,
+  suiteProblems,
+} from "./checks.ts";
+import { Stop, digests, main, parseJson } from "./release.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { tarball: { type: "string" }, report: { type: "string" } },
 });
-const [check = "", out = ""] = positionals;
+const [name = "", out = ""] = positionals;
 
-/** Test files that must pass in a release run before the evidence names each browser engine. */
-const ENGINE_TESTS = {
-  chromium: ["test/browser/chromium.test.ts", "test/interop/chromium.test.ts"],
-  firefox: ["test/browser/firefox.test.ts"],
-  webkit: ["test/browser/webkit.test.ts"],
-};
-
-/** Lists why the Vitest report does not prove the tarball was tested in every engine. */
-function gaps(report: unknown): string[] {
-  const results = get(report, "testResults");
-  const files: unknown[] = Array.isArray(results) ? results : [];
-  const statuses = (file: unknown): unknown[] => {
-    const assertions = get(file, "assertionResults");
-    return Array.isArray(assertions) ? assertions.map((test: unknown) => get(test, "status")) : [];
-  };
-  const installed = files.some((file) => {
-    const assertions = get(file, "assertionResults");
-    return (
-      Array.isArray(assertions) &&
-      assertions.some(
-        (test: unknown) =>
-          get(test, "title") === INSTALLED_TARBALL_TEST && get(test, "status") === "passed",
-      )
-    );
-  });
-  // A file counts when it ran some test, passed them all and its run as a whole passed.
-  const passed = (path: string) =>
-    files.some(
-      (file) =>
-        String(get(file, "name")).replaceAll("\\", "/").endsWith(`/${path}`) &&
-        get(file, "status") === "passed" &&
-        statuses(file).includes("passed") &&
-        !statuses(file).includes("failed"),
-    );
-  return [
-    ...(get(report, "success") === true && installed
-      ? []
-      : [`The ${check} run did not prove that it installed the release tarball`]),
-    ...Object.entries(ENGINE_TESTS).flatMap(([engine, paths]) =>
-      paths
-        .filter((path) => !passed(path))
-        .map((path) => `The ${check} run did not pass ${path}, so it did not test ${engine}`),
-    ),
-  ];
+/** Returns the option's value if the check needs it, and stops if it is missing or not needed. */
+function option(key: "tarball" | "report", needed: boolean): string | undefined {
+  const value = values[key];
+  if (needed !== (value !== undefined)) {
+    throw new Stop([`${name} ${needed ? "needs" : "takes no"} --${key}`]);
+  }
+  return value;
 }
 
 await main(async () => {
-  const required = REQUIRED_CHECKS[check];
-  if (required === undefined) {
-    throw new Stop([`${check} is not a required release check`]);
+  const check = CHECK_NAMES.find((known) => known === name);
+  if (check === undefined) {
+    throw new Stop([`${name} is not a required check`]);
   }
-  const { tarball, report } = values;
+  const required = REQUIRED_CHECKS[check];
+  const tarball = option("tarball", required.testsTarball);
+  const report = option("report", required.suite !== undefined);
   const evidence: CheckEvidence = { check, node: process.version };
-  if (required.testsTarball) {
-    if (tarball === undefined || report === undefined) {
-      throw new Stop([`${check} tests the release tarball: name it with --tarball and --report`]);
-    }
-    const reasons = gaps(parseJson(readFileSync(report, "utf8")));
-    if (reasons.length > 0) {
-      throw new Stop(reasons);
-    }
+  if (tarball !== undefined) {
     evidence.tarballSha256 = digests(readFileSync(tarball)).sha256;
+  }
+  if (report !== undefined) {
+    const { problems, tests } = readSuite(parseJson(readFileSync(report, "utf8")), process.version);
+    problems.push(...suiteProblems(check, process.version, tests.skipped));
+    if (problems.length > 0) {
+      throw new Stop(problems);
+    }
     const { chromium, firefox, webkit } = await import("playwright");
     const version = async (engine: typeof chromium) => {
       const browser = await engine.launch();
@@ -103,8 +66,7 @@ await main(async () => {
       firefox: await version(firefox),
       webkit: await version(webkit),
     };
-  } else if (tarball !== undefined || report !== undefined) {
-    throw new Stop([`${check} does not test the release tarball`]);
+    evidence.tests = tests;
   }
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, `${check}.json`), `${JSON.stringify(evidence)}\n`);

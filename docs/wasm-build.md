@@ -76,9 +76,12 @@ Both rebuild commands run `scripts/wasm/main.ts`, which:
    without Docker.
 7. For `verify`, requires the rebuilt module to have the
    [audited digest](#build-audit).
+8. For `verify --tarball <path>`, requires `dist/index.js` in that package
+   tarball to embed exactly one module, with the rebuilt bytes. A difference
+   fails with the first differing byte offset and both SHA-256 digests.
 
-The packed-package check must compare the bytes embedded in the packed ESM
-with this reference.
+CI and the release workflow run `verify --tarball` on the same tarball that
+the Vitest jobs install and test.
 
 ## Compiler and linker settings
 

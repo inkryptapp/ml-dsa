@@ -14,7 +14,7 @@ Publication verification, Git tags and GitHub Release notes come after approval 
 
 ## Requirements
 
-- **Tooling.** Staged publishing needs npm 11.15.0 or later on Node.js 22.14.0 or later ([npm: staged publishing](https://docs.npmjs.com/staged-publishing)). The `prepare` and `stage` jobs also require Node.js to satisfy the `engines.node` range of the npm CLI that runs, and stop otherwise. Both use the npm bundled with the current Node.js LTS release. To run the scripts in `scripts/release` yourself, use Node.js 22.18.0 or later: earlier 22.x releases do not run TypeScript files directly.
+- **Tooling.** Staged publishing needs npm 11.15.0 or later on Node.js 22.14.0 or later ([npm: staged publishing](https://docs.npmjs.com/staged-publishing)). The `confirm` and `stage` jobs also require Node.js to satisfy the `engines.node` range of the npm CLI that runs, and stop otherwise. Both use the npm bundled with the current Node.js LTS release. To run the scripts in `scripts/release` yourself, use Node.js 22.18.0 or later: earlier 22.x releases do not run TypeScript files directly.
 - **npm authority.** Audit the npm owners of `ml-dsa` separately from the GitHub collaborators. Every owner has 2FA enabled. Under the package's **Publishing access**, select **Require two-factor authentication and disallow tokens** ([npm: trusted publishers](https://docs.npmjs.com/trusted-publishers)). Delete granular access tokens that bypass 2FA. Do not create an npm token for CI.
 - **GitHub environment.** Create the environment `npm-stage` in the repository settings. Under **Deployment branches and tags**, allow the `main` branch only. Add no required reviewers: approval happens on npm. An npm trust relationship names the repository, the workflow file and the environment, but not the branch. The environment stops a `release.yml` edited on another branch from staging through the trust relationship.
 - **Trusted publisher.** Configure one GitHub Actions trusted publisher that allows `npm stage publish` only. With npm 11.15.0 or later, the command is:
@@ -66,37 +66,31 @@ gh workflow run release.yml --repo inkryptapp/ml-dsa --ref main \
 
 The run SHA is the head of `main` at the dispatch. Every job checks out that SHA, so commits that land on `main` during the run change nothing. If `main` moved before the dispatch, the run stops at the first step. Do not dispatch from another branch.
 
-| Job       | What it does                                                                                                                                                                                                                                                                           |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prepare` | Confirms a dispatch of `release.yml` on `main`, a run SHA equal to `release-sha`, a first run attempt, the version in `package.json`, the evidence inputs and the Node.js and npm versions. Then builds and packs the tarball once and uploads it with its SHA-256.                    |
-| `quality` | `pnpm run check`, then confirms the worktree is unchanged.                                                                                                                                                                                                                             |
-| `wasm`    | Rebuilds the WebAssembly module from the pinned sources and requires identical bytes.                                                                                                                                                                                                  |
-| `test`    | `pnpm test` on Node.js 22 and the current LTS release, each with Playwright Chromium, Firefox and WebKit. `ML_DSA_TARBALL` names the downloaded release tarball. `test/release/installed.test.ts` then proves that the installed package holds exactly that tarball's files and bytes. |
-| `stage`   | Runs only if every other job passed, in the `npm-stage` environment. Has only `contents: read` and `id-token: write`. Rechecks everything in [Stop rules](#stop-rules), then runs `npm stage publish <tarball> --access public --provenance --tag latest --json` on the tested file.   |
+| Job       | What it does                                                                                                                                                                                                                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm` | Confirms a dispatch of `release.yml` on `main`, a run SHA equal to `release-sha`, a first run attempt, the version in `package.json`, the evidence inputs and the Node.js and npm versions.                                                                                                              |
+| `checks`  | Runs [`.github/workflows/checks.yml`](../.github/workflows/checks.yml), the same checks that every pull request passes. Its `pack` job builds and packs the tarball once and uploads it with its SHA-256. The `quality`, `wasm` and `test` jobs then check the source and that tarball.                  |
+| `stage`   | Runs only if `confirm` and every job of `checks` passed, in the `npm-stage` environment. Has only `contents: read` and `id-token: write`. Rechecks everything in [Stop rules](#stop-rules), then runs `npm stage publish <tarball> --access public --provenance --tag latest --json` on the tested file. |
 
-Each check job writes its evidence after it passes. The evidence holds the Node.js version. For a test job, it also holds the SHA-256 of the tarball and the Chromium, Firefox and WebKit versions. A test job writes evidence only if its Vitest JSON report shows a passed run in which the installed-tarball test passed and these test files ran and passed:
+[CONTRIBUTING.md](../CONTRIBUTING.md#continuous-integration) describes the jobs of `checks` and what each one must prove before it writes its evidence. The `test` jobs reconcile their results with all 1,938 pinned vectors and require the browser tests of all three Playwright engines. The `stage` job judges the evidence with the same rules as the merge gate. It stops unless every check left evidence for the tarball it is about to submit.
 
-- Chromium: `test/browser/chromium.test.ts` and `test/interop/chromium.test.ts`
-- Firefox: `test/browser/firefox.test.ts`
-- WebKit: `test/browser/webkit.test.ts`
-
-Until the `test/browser/` files exist in the repository, every release stops at this step. The `stage` job stops unless every check left evidence for the tarball it is about to submit.
+These automated checks do not replace the build audit or the real-browser evidence, which stay mandatory for every release.
 
 ### The release record
 
 The `stage` job uploads the `release-record` artifact and adds the same fields to the run summary:
 
-| Field                           | Content                                                                                                                            |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `repository`, `workflow`        | `inkryptapp/ml-dsa` and `inkryptapp/ml-dsa/.github/workflows/release.yml@refs/heads/main`.                                         |
-| `run`                           | Run ID, attempt and URL.                                                                                                           |
-| `commit`                        | The reviewed release commit.                                                                                                       |
-| `package`, `version`, `distTag` | `ml-dsa`, the version and `latest`.                                                                                                |
-| `tarball`                       | File name, SHA-256 and the SHA-512 integrity string npm reports.                                                                   |
-| `tooling`                       | Node.js and npm versions of the staging job.                                                                                       |
-| `checks`                        | Each check with its Node.js version and, for the test jobs, the browser engine versions and the SHA-256 of the tested tarball.     |
-| `buildAudit`, `browserEvidence` | The URLs from the dispatch and the real-browser matrix. For `reuse`, the URL is the source of the reused evidence.                 |
-| `stage`                         | The outcome: `staged` with the stage ID and the provenance transparency log entry, or `submitting`, `uncertain` or `inconsistent`. |
+| Field                           | Content                                                                                                                                                                                                                                                                          |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repository`, `workflow`        | `inkryptapp/ml-dsa` and `inkryptapp/ml-dsa/.github/workflows/release.yml@refs/heads/main`.                                                                                                                                                                                       |
+| `run`                           | Run ID, attempt and URL.                                                                                                                                                                                                                                                         |
+| `commit`                        | The reviewed release commit.                                                                                                                                                                                                                                                     |
+| `package`, `version`, `distTag` | `ml-dsa`, the version and `latest`.                                                                                                                                                                                                                                              |
+| `tarball`                       | File name, SHA-256 and the SHA-512 integrity string npm reports.                                                                                                                                                                                                                 |
+| `tooling`                       | Node.js and npm versions of the staging job.                                                                                                                                                                                                                                     |
+| `checks`                        | Each check with its Node.js version. For `wasm` and the test jobs, also the SHA-256 of the tested tarball. For the test jobs, also the browser engine versions, the number of passed tests, the name of each skipped test, and the passed vectors by boundary and parameter set. |
+| `buildAudit`, `browserEvidence` | The URLs from the dispatch and the real-browser matrix. For `reuse`, the URL is the source of the reused evidence.                                                                                                                                                               |
+| `stage`                         | The outcome: `staged` with the stage ID and the provenance transparency log entry, or `submitting`, `uncertain` or `inconsistent`.                                                                                                                                               |
 
 The record is written before the submission with the outcome `submitting`, and again after it. A record that still says `submitting` means the job ended during the submission: treat it as uncertain.
 
@@ -111,7 +105,7 @@ Approve only after every check in this section passes. Missing or inconsistent e
    node scripts/release/verify-stage.ts release-<run-id>/release-record.json <run-id> <stage-id>
    ```
 
-   The script stops unless the record comes from that run, names that stage ID with the outcome `staged` and holds every passed check of the tested tarball, with all three browser engines for the test jobs. It then runs `npm stage view <stage-id>` and `npm stage download <stage-id>` against `https://registry.npmjs.org/`, whatever registry your npm configuration sets. It requires the `latest` tag and requires the SHA-256 and SHA-512 of the downloaded file to match the record. On success, it lists steps 2 to 5 below, which it cannot do itself, before it shows the approval command. It never approves.
+   The script stops unless the record comes from that run, names that stage ID with the outcome `staged` and holds passing evidence from every check, by the same rules as the merge gate. For each check that does not meet them, it prints the reason, such as another tarball, a missing browser engine or vector, an undocumented skip or a wrong Node.js version. It then runs `npm stage view <stage-id>` and `npm stage download <stage-id>` against `https://registry.npmjs.org/`, whatever registry your npm configuration sets. It requires the `latest` tag and requires the SHA-256 and SHA-512 of the downloaded file to match the record. On success, it lists steps 2 to 5 below, which it cannot do itself, before it shows the approval command. It never approves.
 
 2. Open the run page and confirm that every job passed and that the run SHA is the reviewed release commit. Compare the package, version, commit and workflow that the script prints with the run.
 3. Confirm that GitHub private vulnerability reporting is turned on and verified, and that the reporting route in [`SECURITY.md`](../SECURITY.md) is correct. Follow [For maintainers: turn on private reporting](../SECURITY.md#for-maintainers-turn-on-private-reporting) and record its date and result with the release evidence. This applies to every approval, including the first release.
@@ -140,7 +134,9 @@ The workflow stops before submission, and submits nothing, when:
 - the version is not `x.y.z` or does not match `package.json` and the packed file name;
 - the build audit or real-browser evidence URL, or the matrix, is missing;
 - the tarball's SHA-256 differs from the one recorded when it was built, so its bytes were changed or substituted;
-- a check left no evidence, or a test job tested a tarball with another SHA-256 or did not record all three browser engines;
+- a check left no evidence, or `wasm` or a test job checked a tarball with another SHA-256;
+- a test job did not record all three browser engines and all 1,938 vectors, or skipped a test that is not a documented exception;
+- `test-node-22` did not run on Node.js 22, or `test-node-lts` ran on a version older than Node.js 26;
 - an npm credential is in the environment, because OIDC must not fall back to a token;
 - Node.js is older than 22.14.0, npm is older than 11.15.0, or the npm CLI does not support the running Node.js.
 
