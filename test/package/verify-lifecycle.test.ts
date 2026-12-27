@@ -7,8 +7,13 @@ import { EXPORT_NAMES, type Package, freshPackage } from "./load.ts";
 import {
   type Hooks,
   type Observed,
+  C_ERRORS,
+  WIPES,
+  expectAggregated,
   failCleanup,
+  failCopyIn,
   intercept,
+  onlyInstance,
   prefill,
   sameBytes,
   thrownBy,
@@ -45,14 +50,6 @@ function expectWorking(exports: Package, set: ParameterSet): void {
   const options = signedMessage(set);
   expect(verify(options)).toBe(true);
   expect(verify({ ...options, message: options.message.subarray(1) })).toBe(false);
-}
-
-function onlyInstance(instances: readonly Observed[]): Observed {
-  const [instance] = instances;
-  if (instance === undefined || instances.length > 1) {
-    throw new Error("expected one instance");
-  }
-  return instance;
 }
 
 describe.for(PARAMETER_SETS)("%s verify call", (set) => {
@@ -146,10 +143,12 @@ describe.for(PARAMETER_SETS)("%s verify cleanup", (set) => {
     expect(instances).toHaveLength(1);
   });
 
-  test("throws Error for every C result but 0 and -6, then reuses the instance", async () => {
+  test("throws Error for every C result but 0 and -6, without a retry, then reuses the instance", async () => {
     let result: number | undefined;
+    let calls = 0;
     const { instances } = intercept(
       aroundVerify(set, (_real, _args, run) => {
+        calls += 1;
         const actual = run();
         return result ?? actual;
       }),
@@ -159,19 +158,23 @@ describe.for(PARAMETER_SETS)("%s verify cleanup", (set) => {
     const options = signedMessage(set);
     expectWorking(exports, set);
 
-    for (const code of [-1, -2, -3, -4, -5, -7, -8, -9, 1, 6]) {
+    for (const code of C_ERRORS.filter((error) => error !== -6)) {
       const expectCleared = prefill(onlyInstance(instances), options.message.length);
       result = code;
+      calls = 0;
 
       const error = thrownBy(() => verify(options));
 
       expect(error, `${code}`).toBeInstanceOf(Error);
       expect(error, `${code}`).not.toBeInstanceOf(TypeError);
       expect(error, `${code}`).not.toBeInstanceOf(RangeError);
+      expect(calls, `${code}`).toBe(1);
       expectCleared();
     }
     result = -6;
+    calls = 0;
     expect(verify(options)).toBe(false);
+    expect(calls).toBe(1);
     result = undefined;
     expectWorking(exports, set);
     expect(instances).toHaveLength(1);
@@ -211,21 +214,86 @@ describe.for(PARAMETER_SETS)("%s verify cleanup", (set) => {
     expect(instances).toHaveLength(2);
   });
 
-  test.for([
-    ["a valid signature", (signature: Uint8Array) => signature],
-    ["an invalid signature", flipped],
-  ] as const)("throws and retires the instance when cleanup fails after %s", async ([, change]) => {
-    const interception = intercept();
-    const exports = await freshPackage();
-    const { verify } = exports[EXPORT_NAMES[set]];
-    const options = signedMessage(set);
-    const cleanup = failCleanup(interception);
+  test.for(
+    (
+      [
+        ["a valid signature", (signature: Uint8Array) => signature],
+        ["an invalid signature", flipped],
+      ] as const
+    ).flatMap(([what, change]) => WIPES.map((wipe) => [what, wipe, change] as const)),
+  )(
+    "throws and retires the instance when cleanup fails after %s in the %s wipe",
+    async ([, wipe, change]) => {
+      const interception = intercept();
+      const exports = await freshPackage();
+      const { verify } = exports[EXPORT_NAMES[set]];
+      const options = signedMessage(set);
+      const cleanup = failCleanup(interception, wipe);
 
-    expect(() => verify({ ...options, signature: change(options.signature) })).toThrow(Error);
-    cleanup.restore();
-    expectWorking(exports, set);
+      const error = thrownBy(() => verify({ ...options, signature: change(options.signature) }));
 
-    expect(interception.compiled).toHaveLength(1);
-    expect(interception.instances).toHaveLength(2);
-  });
+      expectAggregated(error, [cleanup.error]);
+      cleanup.restore();
+      expectWorking(exports, set);
+      expect(interception.compiled).toHaveLength(1);
+      expect(interception.instances).toHaveLength(2);
+    },
+  );
+
+  test.for(["publicKey", "signature", "message", "context"] as const)(
+    "clears a partial copy of the %s and reuses the instance",
+    async (field) => {
+      const { instances } = intercept();
+      const exports = await freshPackage();
+      const { verify } = exports[EXPORT_NAMES[set]];
+      const options = signedMessage(set);
+      expect(verify(options)).toBe(true);
+      const instance = onlyInstance(instances);
+      const expectCleared = prefill(instance, options.message.length);
+      const failure = new Error("injected copy failure");
+      failCopyIn(instance, options[field], failure);
+
+      expect(thrownBy(() => verify(options))).toBe(failure);
+      expectCleared();
+
+      expectWorking(exports, set);
+      expect(instances).toHaveLength(1);
+    },
+  );
+
+  test.for(
+    (["a failed copy", "an exception from the export"] as const).flatMap((path) =>
+      WIPES.map((wipe) => [path, wipe] as const),
+    ),
+  )(
+    "keeps the earlier exception and retires the instance when cleanup fails after %s in the %s wipe",
+    async ([path, wipe]) => {
+      const failure = new WebAssembly.RuntimeError("earlier failure");
+      const interception = intercept(
+        aroundVerify(set, (_real, _args, run) => {
+          if (path === "an exception from the export") {
+            throw failure;
+          }
+          return run();
+        }),
+      );
+      const exports = await freshPackage();
+      const { verify } = exports[EXPORT_NAMES[set]];
+      const options = signedMessage(set);
+      if (path === "a failed copy") {
+        expect(verify(options)).toBe(true);
+        failCopyIn(onlyInstance(interception.instances), options.signature, failure);
+      }
+      const cleanup = failCleanup(interception, wipe);
+
+      const error = thrownBy(() => verify(options));
+
+      expectAggregated(error, [failure, cleanup.error]);
+      cleanup.restore();
+      delete interception.hooks.exports;
+      expectWorking(exports, set);
+      expect(interception.compiled).toHaveLength(1);
+      expect(interception.instances).toHaveLength(2);
+    },
+  );
 });
