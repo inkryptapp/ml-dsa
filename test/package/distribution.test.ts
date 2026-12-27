@@ -95,6 +95,21 @@ describe("installed tarball", () => {
     }
   });
 
+  test("runs no code when it is installed and installs on every platform", () => {
+    const manifest: unknown = JSON.parse(readInstalled("package.json"));
+
+    for (const field of [
+      "scripts.preinstall",
+      "scripts.install",
+      "scripts.postinstall",
+      "os",
+      "cpu",
+      "libc",
+    ]) {
+      expect(manifest, field).not.toHaveProperty(field);
+    }
+  });
+
   test("declares only the public types and the three parameter sets", () => {
     const exported = readInstalled("dist/index.d.ts")
       .split("\n")
