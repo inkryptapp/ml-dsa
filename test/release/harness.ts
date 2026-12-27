@@ -54,8 +54,6 @@ export interface Scenario {
   /** Version in the file name `stage download` writes. */
   downloadVersion?: string;
   answers: Record<string, Answer>;
-  /** What the public registry holds for ml-dsa. Undefined when the package does not exist. */
-  registry?: { versions: string[]; distTags: Record<string, string> };
 }
 
 export interface Call {
@@ -108,36 +106,12 @@ if (args[0] === "prefix") {
   process.exit(0);
 }
 const key = args[0] === "stage" ? "stage " + args[1] : args[0];
-// Without an explicit answer, \`npm view\` reads the public registry the scenario describes. Like
-// npm, it honours the configured registry and resolves a spec without a version through the
-// configured tag.
-const option = (name) => {
-  const arg = args.find((a) => a.startsWith("--" + name + "="));
-  return arg ? arg.slice(name.length + 3) : process.env["npm_config_" + name];
-};
-const registry = option("registry") ?? "https://registry.npmjs.org/";
+const registry = args.find((arg) => arg.startsWith("--registry="))?.slice(11) ??
+  process.env.npm_config_registry ?? "https://registry.npmjs.org/";
 // A mirror registry holds no stages of the public package.
 if (key.startsWith("stage ") && registry !== "https://registry.npmjs.org/") {
   process.stderr.write("npm error code E404\\n");
   process.exit(1);
-}
-if (key === "view" && !scenario.answers.view) {
-  const tag = option("tag") ?? "latest";
-  const [, wanted] = args[1].split("@");
-  const pkg = registry === "https://registry.npmjs.org/" ? scenario.registry : undefined;
-  const version = wanted ?? pkg?.distTags[tag];
-  const notFound = (summary) => {
-    process.stdout.write(JSON.stringify({ error: { code: "E404", summary } }));
-    process.exit(1);
-  };
-  if (!pkg) {
-    notFound("Not Found - GET " + registry + "ml-dsa");
-  }
-  if (!pkg.versions.includes(version)) {
-    notFound("No match found for version " + (wanted ?? tag));
-  }
-  process.stdout.write(JSON.stringify(version));
-  process.exit(0);
 }
 const answer = scenario.answers[key];
 if (!answer) {

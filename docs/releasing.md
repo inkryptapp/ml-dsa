@@ -44,10 +44,11 @@ Collect these before the dispatch. The workflow refuses to start without them.
 4. **Registry state.** With your own npm session, run:
 
    ```sh
-   node scripts/release/inspect.ts <version>
+   npm stage list ml-dsa --prefer-online --offline=false --registry=https://registry.npmjs.org/
+   npm view ml-dsa@<version> version --prefer-online --offline=false --registry=https://registry.npmjs.org/
    ```
 
-   It lists every pending stage of `ml-dsa` with its ID, version and dist-tag, and asks `https://registry.npmjs.org/` for the exact version, whatever registry and default tag your npm configuration sets. It exits 0 only when no stage of `<version>` is pending and `<version>` is not public. It only reads.
+   The first command lists every pending stage with its ID, version and dist-tag. Continue only when it succeeds and shows no stage of `<version>`. The second must fail with `E404`: if it prints the version, the version is already public, and any other error leaves the state unknown. npm also refuses a version that is already staged or published ([npm stage](https://docs.npmjs.com/cli/v11/commands/npm-stage)).
 
 ## Dispatch the release
 
@@ -155,7 +156,7 @@ After `npm stage publish` runs, the job ends in one of these outcomes:
 
 The workflow never retries a submission and has no fallback.
 
-1. Run `node scripts/release/inspect.ts <version>` and the npm website's **Staged Packages** tab to see pending stages and the public registry state.
+1. Repeat the **Registry state** commands in [Prepare the evidence](#prepare-the-evidence) and open the npm website's **Staged Packages** tab to see pending stages and the public registry state.
 2. If a stage of the version exists, reject it by its ID with npm 2FA. Never approve a stage from a run whose outcome is not `staged`.
 3. If the version is already public, never publish it again. Continue with publication verification.
 4. Resolve the cause. Then dispatch a fresh run. A re-run of the same run cannot submit. Every replacement tarball needs a fresh run with all release checks and evidence.

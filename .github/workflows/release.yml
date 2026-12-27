@@ -29,7 +29,7 @@ on:
         type: choice
         options: [full, current-stable, reuse]
       registry-checked:
-        description: scripts/release/inspect.ts found no pending stage and no public release of this version
+        description: npm stage list and npm view show no pending stage and no public release of this version
         required: true
         type: boolean
         default: false
