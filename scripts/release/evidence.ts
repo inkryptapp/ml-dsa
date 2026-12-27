@@ -7,7 +7,9 @@
 // Writes <out-dir>/<check>.json with the Node.js version, the SHA-256 of the tested tarball and,
 // for a check that runs the suite, the browser engine versions and test results. The report is the
 // Vitest JSON report of that run. It must show every required test and every pinned vector passed,
-// no undocumented skip and the Node.js version that runs this script. .github/workflows/checks.yml runs this as the last step of each check.
+// no undocumented skip and the Node.js version that runs this script. .github/workflows/checks.yml
+// runs this in each check before it uploads the evidence, and also after a failed suite, to name
+// what is missing from its report.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
