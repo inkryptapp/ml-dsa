@@ -128,6 +128,9 @@ export function withExports(
   return { ...real.exports, ...replacements };
 }
 
+/** Results other than 0 that tests make a C function return: negative error codes and positives. */
+export const C_ERRORS = [-1, -2, -3, -4, -5, -6, -7, -8, -9, 1, 6] as const;
+
 /** The two ranges the package clears: the whole stack and the workspace from the heap base. */
 export const WIPES = ["stack", "workspace"] as const;
 

@@ -7,6 +7,7 @@ import { EXPORT_NAMES, type Package, freshPackage } from "./load.ts";
 import {
   type Hooks,
   type Observed,
+  C_ERRORS,
   WIPES,
   expectAggregated,
   failCleanup,
@@ -142,10 +143,12 @@ describe.for(PARAMETER_SETS)("%s verify cleanup", (set) => {
     expect(instances).toHaveLength(1);
   });
 
-  test("throws Error for every C result but 0 and -6, then reuses the instance", async () => {
+  test("throws Error for every C result but 0 and -6, without a retry, then reuses the instance", async () => {
     let result: number | undefined;
+    let calls = 0;
     const { instances } = intercept(
       aroundVerify(set, (_real, _args, run) => {
+        calls += 1;
         const actual = run();
         return result ?? actual;
       }),
@@ -155,19 +158,23 @@ describe.for(PARAMETER_SETS)("%s verify cleanup", (set) => {
     const options = signedMessage(set);
     expectWorking(exports, set);
 
-    for (const code of [-1, -2, -3, -4, -5, -7, -8, -9, 1, 6]) {
+    for (const code of C_ERRORS.filter((error) => error !== -6)) {
       const expectCleared = prefill(onlyInstance(instances), options.message.length);
       result = code;
+      calls = 0;
 
       const error = thrownBy(() => verify(options));
 
       expect(error, `${code}`).toBeInstanceOf(Error);
       expect(error, `${code}`).not.toBeInstanceOf(TypeError);
       expect(error, `${code}`).not.toBeInstanceOf(RangeError);
+      expect(calls, `${code}`).toBe(1);
       expectCleared();
     }
     result = -6;
+    calls = 0;
     expect(verify(options)).toBe(false);
+    expect(calls).toBe(1);
     result = undefined;
     expectWorking(exports, set);
     expect(instances).toHaveLength(1);

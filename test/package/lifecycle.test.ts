@@ -11,6 +11,7 @@ import { PARAMETER_SETS, type ParameterSet } from "../inventory/model.ts";
 import { EXPORT_NAMES, type Package, freshPackage } from "./load.ts";
 import {
   type Observed,
+  C_ERRORS,
   WIPES,
   expectAggregated,
   failCleanup,
@@ -293,8 +294,9 @@ describe.for(PARAMETER_SETS)("%s keygen cleanup", (set) => {
     expect(interception.instances).toHaveLength(1);
   });
 
-  test("clears and reuses the instance after any returned C error, including -6", async () => {
+  test("clears and reuses the instance after any returned C error, without a retry", async () => {
     let result: number | undefined;
+    let calls = 0;
     const interception = intercept({
       exports: (real) => {
         const keypair = real.exports[KEYPAIR[set]];
@@ -303,6 +305,7 @@ describe.for(PARAMETER_SETS)("%s keygen cleanup", (set) => {
         }
         return withExports(real, {
           [KEYPAIR[set]]: (...args: number[]) => {
+            calls += 1;
             const status: unknown = keypair(...args);
             return result ?? status;
           },
@@ -312,15 +315,17 @@ describe.for(PARAMETER_SETS)("%s keygen cleanup", (set) => {
     const exports = await freshPackage();
     expectWorking(exports, set);
     const instance = onlyInstance(interception.instances);
-    for (const code of [-1, -6]) {
+    for (const code of C_ERRORS) {
       const expectCleared = prefill(instance);
       result = code;
+      calls = 0;
 
       const error = thrownBy(() => keygenOf(exports, set)(knownAnswer(set).seed));
 
       expect(error, `${code}`).toBeInstanceOf(Error);
       expect(error, `${code}`).not.toBeInstanceOf(TypeError);
       expect(error, `${code}`).not.toBeInstanceOf(RangeError);
+      expect(calls, `${code}`).toBe(1);
       expectCleared();
     }
     result = undefined;

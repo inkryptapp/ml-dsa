@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import { PARAMETER_SETS, type ParameterSet } from "../inventory/model.ts";
 import { EXPORT_NAMES, freshPackage } from "./load.ts";
 import {
+  C_ERRORS,
   WIPES,
   expectAggregated,
   failCleanup,
@@ -120,27 +121,24 @@ describe.for(PARAMETER_SETS)("%s sign", (name) => {
     expect(calls).toEqual([]);
   });
 
-  test.for([
-    ["keypair", -1],
-    ["keypair", -4],
-    ["signature", -1],
-    ["signature", -4],
-    ["signature", -6],
-  ] as const)("stops, clears and throws when %s returns %i", async ([failing, code]) => {
-    const { sign, signature, calls, hooks, interception, expectCleared } = await prepare(name);
-    hooks.after = (stage, result) => (stage === failing ? code : result);
+  test.for(STAGES.flatMap((stage) => C_ERRORS.map((code) => [stage, code] as const)))(
+    "stops, clears and throws when %s returns %i",
+    async ([failing, code]) => {
+      const { sign, signature, calls, hooks, interception, expectCleared } = await prepare(name);
+      hooks.after = (stage, result) => (stage === failing ? code : result);
 
-    const error = thrownBy(() => sign(OPTIONS));
+      const error = thrownBy(() => sign(OPTIONS));
 
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(TypeError);
-    expect(error).not.toBeInstanceOf(RangeError);
-    expect(calls).toEqual(STAGES.slice(0, STAGES.indexOf(failing) + 1));
-    expectCleared();
-    delete hooks.after;
-    expect(sameBytes(sign(OPTIONS), signature)).toBe(true);
-    expect(interception.instances).toHaveLength(1);
-  });
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(TypeError);
+      expect(error).not.toBeInstanceOf(RangeError);
+      expect(calls).toEqual(STAGES.slice(0, STAGES.indexOf(failing) + 1));
+      expectCleared();
+      delete hooks.after;
+      expect(sameBytes(sign(OPTIONS), signature)).toBe(true);
+      expect(interception.instances).toHaveLength(1);
+    },
+  );
 
   test.for(STAGES)(
     "clears and propagates an exception from %s unchanged, then signs on a new instance",
