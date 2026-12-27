@@ -1,14 +1,14 @@
 // Opens the benchmark page in an installed macOS browser, given the path of its application.
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, constants, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Browser } from "./run.ts";
 import type { Open } from "./server.ts";
 
 /** Reads one key from the Info.plist of an application. */
-const info = (application: string, key: string) =>
+export const info = (application: string, key: string) =>
   execFileSync("plutil", ["-extract", key, "raw", join(application, "Contents", "Info.plist")], {
     encoding: "utf8",
   }).trim();
@@ -22,15 +22,18 @@ user_pref("termsofuse.bypassNotification", true);
 `;
 
 // Keeps a new profile from downloading components during the run.
-const CHROME_ARGUMENTS = [
+export const CHROME_ARGUMENTS = [
   "--no-first-run",
   "--no-default-browser-check",
   "--disable-background-networking",
   "--disable-component-update",
 ];
 
-/** Starts a browser with an empty profile and ends that process again. */
-function withNewProfile(
+/**
+ * Starts a browser with an empty profile, then ends that process and removes the profile. Creates no
+ * profile if the browser is missing or cannot run.
+ */
+export function withNewProfile(
   application: string,
   profile: string,
   launchArguments: readonly string[],
@@ -43,18 +46,26 @@ function withNewProfile(
     info(application, "CFBundleExecutable"),
   );
   return (url) => {
+    accessSync(executable, constants.X_OK);
     rmSync(profile, { recursive: true, force: true });
     mkdirSync(profile, { recursive: true });
     for (const [name, content] of Object.entries(files)) {
       writeFileSync(join(profile, name), content);
     }
+    // The browser's helper processes may still write for a moment.
+    const removeProfile = () =>
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     const child = spawn(executable, [...launchArguments, url], { stdio: "ignore" });
+    child.once("error", (error) => {
+      removeProfile();
+      // Ends the run at once, instead of waiting for a page that never opens.
+      throw error;
+    });
     return async () => {
       if (child.exitCode === null && child.kill()) {
         await once(child, "exit");
       }
-      // The browser's helper processes may still write for a moment.
-      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      removeProfile();
     };
   };
 }

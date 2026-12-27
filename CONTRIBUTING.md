@@ -6,14 +6,14 @@ Develop with Node.js 22.22.1 or later and [pnpm](https://pnpm.io/installation) 1
 
 ```sh
 pnpm install
-pnpm exec playwright install --only-shell chromium
+pnpm exec playwright install --only-shell chromium firefox webkit
 ```
 
 `pnpm install` installs the exact development tools pinned in `pnpm-lock.yaml` and runs the `prepare` script, which points Git's `core.hooksPath` at the committed hooks in `.githooks/`. The package has no runtime dependencies. Add tools to `devDependencies` only, with an exact version.
 
 `pnpm-workspace.yaml` lists the dependencies whose build scripts must not run. `pnpm install` fails when another dependency has a build script. Review the script, then add the package to `allowBuilds`. CI installs with `--ignore-scripts`, which skips this check.
 
-The second command downloads the headless Chromium build that the pinned Playwright version uses. `pnpm test` fails without it. Run the command again after a Playwright update. On Linux, add `--with-deps` to install the system libraries that Chromium needs.
+The second command downloads the headless Chromium, Firefox and WebKit builds that the pinned Playwright version uses. `pnpm test` fails without them. Run the command again after a Playwright update. On Linux, add `--with-deps` to install the system libraries that the browsers need.
 
 Each Git worktree needs its own `pnpm install`. The `core.hooksPath` setting is shared by all worktrees of a clone, and each worktree runs its own version of the hook. The hook stops a commit when the worktree has no local tools. Git runs no hook in a worktree whose branch has no `.githooks/`. `pnpm run` does not install missing dependencies.
 
@@ -51,12 +51,12 @@ pnpm run build:wasm    # rebuild and rewrite src/generated/mldsa-wasm.ts
 
 Every pull request and push to `main` runs these workflows:
 
-| Workflow                         | What it runs                                                                                                 |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/ci.yml`       | `pnpm run check`, then confirms the worktree is unchanged.                                                   |
-| `.github/workflows/test.yml`     | `pnpm test` on Node.js 22 and the current active LTS release, each with Playwright Chromium.                 |
-| `.github/workflows/wasm.yml`     | `node scripts/wasm/main.ts verify` with the submodule checked out and no development dependencies installed. |
-| `.github/workflows/pr-title.yml` | `pnpm run check:pr-title` on the pull request title (pull requests only).                                    |
+| Workflow                         | What it runs                                                                                                     |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/ci.yml`       | `pnpm run check`, then confirms the worktree is unchanged.                                                       |
+| `.github/workflows/test.yml`     | `pnpm test` on Node.js 22 and the current active LTS release, each with Playwright Chromium, Firefox and WebKit. |
+| `.github/workflows/wasm.yml`     | `node scripts/wasm/main.ts verify` with the submodule checked out and no development dependencies installed.     |
+| `.github/workflows/pr-title.yml` | `pnpm run check:pr-title` on the pull request title (pull requests only).                                        |
 
 The checks enforce these rules:
 
