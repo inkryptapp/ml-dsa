@@ -8,20 +8,21 @@ The package covers pure ML-DSA-44, ML-DSA-65 and ML-DSA-87. It does not cover Ha
 
 ## Status
 
-The automated tests run every applicable NIST ACVP and Wycheproof vector and both ML-DSA-87 examples of RFC 10073 on Node.js 22 and the active LTS release. Support for the listed browsers, their workers and TypeScript 5.7 is a target that the tests do not prove yet. [Issue #21](https://github.com/inkryptapp/ml-dsa/issues/21) tracks them.
+The API can still change. During 0.x, a breaking change comes with a new minor version.
+
+The automated tests run on the packed npm tarball. They cover:
+
+- every applicable NIST ACVP and Wycheproof vector and both ML-DSA-87 examples of RFC 10073, on Node.js 22 and the active LTS release
+- the page and all three kinds of worker in the Chromium, Firefox and WebKit builds of Playwright
+- the type declarations with TypeScript 5.7 and the current version
+
+Those browser builds are not the browsers that users install. The [release procedure](https://github.com/inkryptapp/ml-dsa/blob/main/docs/releasing.md#real-browser-evidence) therefore also requires evidence from real Safari, Chrome and Firefox.
 
 ## Install
 
-Until the first npm release, build a tarball from this repository with Node.js 22.22.1 or later and [pnpm](https://pnpm.io/installation):
-
 ```sh
-git clone https://github.com/inkryptapp/ml-dsa.git
-cd ml-dsa
-pnpm install
-npm pack
+npm install ml-dsa
 ```
-
-Then run `npm install <path to the .tgz file>` in your project.
 
 ## Sign and verify
 
@@ -121,7 +122,7 @@ After an exception you can call the package again. It never repeats a failed ope
 
 ## Load the package
 
-The package is an ES module only. It targets these hosts, but [not all of them are tested yet](#status):
+The package is an ES module only. It supports these hosts:
 
 | Host                                                              | Where                                                              |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------ |
