@@ -88,6 +88,24 @@ export function parseJson(text: string): unknown {
   }
 }
 
+/** Reads a release record. Requires it to come from run `runId` and to say that the run staged. */
+export function readStagedRecord(path: string, runId: string): unknown {
+  const record = parseJson(readFileSync(path, "utf8"));
+  const recordedRun = get(record, "run", "id");
+  if (recordedRun !== runId) {
+    throw new Stop([`The record belongs to run ${String(recordedRun)}, not ${runId}`]);
+  }
+  const outcome = get(record, "stage", "outcome");
+  if (outcome !== "staged") {
+    throw new Stop([
+      `The run's submission outcome is ${String(outcome)}: ${String(get(record, "stage", "detail"))}`,
+      "Do not approve or announce a stage from this run. Reject any stage it left by ID with npm " +
+        "2FA, then dispatch a fresh run.",
+    ]);
+  }
+  return record;
+}
+
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface Dispatch {

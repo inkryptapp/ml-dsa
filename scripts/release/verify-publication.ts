@@ -5,14 +5,17 @@
 // The `verify` job in .github/workflows/announce.yml runs this after a maintainer approved the
 // stage. It requires the exact version and `latest` to name the recorded tarball, the public bytes
 // to match it and npm's provenance attestation to name this repository, the release workflow, the
-// recorded commit and the given run. Each stop says whether the evidence is still pending, differs
-// from the record or cannot be verified. docs/releasing.md describes what to do in each case.
+// recorded commit and the given run. Then it writes the version and the commit to GITHUB_OUTPUT.
+// Each stop says whether the evidence is still pending, differs from the record or cannot be
+// verified. docs/releasing.md describes what to do in each case.
+//
+// It does not judge the recorded check results again: the staging job and the maintainer did so
+// before the approval, and later rules on main must not reject a release that is already public.
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { readStagedRecord } from "./checks.ts";
 import {
   DIST_TAG,
   PACKAGE,
@@ -25,6 +28,7 @@ import {
   main,
   npm,
   parseJson,
+  readStagedRecord,
   run,
 } from "./release.ts";
 
@@ -71,10 +75,11 @@ async function fetchProvenance(id: string): Promise<unknown> {
   const attestations = get(body, "attestations");
   const entries: unknown[] = Array.isArray(attestations) ? attestations : [];
   const provenance = entries.find((entry) => get(entry, "predicateType") === PROVENANCE);
-  if (provenance === undefined) {
+  const bundle = get(provenance, "bundle");
+  if (bundle === undefined) {
     throw pending(`npm serves no provenance attestation at ${url}`);
   }
-  return get(provenance, "bundle");
+  return bundle;
 }
 
 await main(async () => {
@@ -93,7 +98,7 @@ await main(async () => {
 
   const options = ["--json", `--registry=${PUBLIC_REGISTRY}`, "--loglevel=error"];
   // One request answers for the version and the dist-tags, so a cache cannot put them out of step.
-  const viewed = npm(["view", id, "name", "version", "dist", "dist-tags", ...options]);
+  const viewed = npm(["view", id, "version", "dist", "dist-tags", ...options]);
   if (viewed.status !== 0) {
     process.stderr.write(viewed.stderr);
     throw pending(`npm does not show ${id}`);
@@ -101,7 +106,6 @@ await main(async () => {
   const view = parseJson(viewed.stdout);
   requireMatch(
     differences([
-      ["the public package", get(view, "name"), PACKAGE],
       ["the public version", get(view, "version"), version],
       [`the ${DIST_TAG} dist-tag`, get(view, "dist-tags", DIST_TAG), version],
       ["the integrity npm reports", get(view, "dist", "integrity"), integrity],
@@ -174,6 +178,10 @@ await main(async () => {
     ]),
   );
 
+  const outputs = process.env["GITHUB_OUTPUT"];
+  if (outputs) {
+    appendFileSync(outputs, `version=${version}\ncommit=${commit}\n`);
+  }
   console.log(
     [
       `${id} is public under ${DIST_TAG} and matches run ${runId}:`,

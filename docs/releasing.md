@@ -136,12 +136,12 @@ After you approve the stage, dispatch the announcing workflow with the ID of the
 gh workflow run announce.yml --repo inkryptapp/ml-dsa --ref main -f run-id=<run-id>
 ```
 
-`main` can have moved since the release. The workflow tags the commit in the release record, not the head of `main`.
+The workflow does nothing on a branch other than `main`. `main` can have moved since the release. The workflow tags the commit in the release record, not the head of `main`.
 
-| Job        | What it does                                                                                                                                                                                                                                        |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `verify`   | Downloads the `release-record` artifact of the run. Requires the outcome `staged` and passing evidence from every check. Matches the public version to the record, then generates the release notes. Has only `contents: read` and `actions: read`. |
-| `announce` | Runs only if `verify` passed. Creates the tag `v<version>` at the recorded commit, reads it back from GitHub, and creates the GitHub Release with the notes. Has only `contents: write`.                                                            |
+| Job        | What it does                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verify`   | Downloads the `release-record` artifact of the run. Requires the outcome `staged` and matches the public version to the record before it installs any dependency. Then generates the release notes. Passes the verified version and commit to `announce` as job outputs, and the notes as an artifact. Has only `contents: read` and `actions: read`. |
+| `announce` | Runs only if `verify` passed. Creates the tag `v<version>` at the verified commit, reads it back from GitHub, and creates the GitHub Release with the notes. Has only `contents: write`.                                                                                                                                                              |
 
 `verify` requires all of the following:
 
@@ -149,6 +149,8 @@ gh workflow run announce.yml --repo inkryptapp/ml-dsa --ref main -f run-id=<run-
 - The SHA-256 and SHA-512 of the downloaded public tarball match the record.
 - `gh attestation verify` accepts the signature of the provenance attestation that npm serves for the tarball.
 - The attestation names `pkg:npm/ml-dsa@<version>` with that SHA-512, the repository `inkryptapp/ml-dsa`, `release.yml` on `refs/heads/main`, the recorded commit and the release run.
+
+The job does not judge the recorded check results again. The `stage` job and [Verify the stage](#verify-the-stage) did so before the approval, and a later change to the check rules must not reject a public release.
 
 If one of these fails, the workflow creates no tag and no release. The first word of the error says what to do:
 
@@ -162,7 +164,7 @@ If one of these fails, the workflow creates no tag and no release. The first wor
 
 [git-cliff](https://git-cliff.org) generates the notes with [`cliff.toml`](../cliff.toml). They cover the commits after the previous release tag through the recorded commit. The previous release tag is the highest `v<x.y.z>` tag in the history of that commit. The first release covers the whole history through its commit.
 
-Breaking changes come first. All commits follow, grouped by Conventional Commit type. The notes stay in the GitHub Release, and the repository keeps no changelog file.
+Breaking changes come first. Under each one, the notes show the first paragraph of every `BREAKING CHANGE:` footer. All commits follow, grouped by Conventional Commit type. The notes stay in the GitHub Release, and the repository keeps no changelog file.
 
 ### Retry the announcement
 

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -22,6 +22,15 @@ import {
 function publishedRun(): Fixture {
   const fixture = createFixture();
   publish(fixture);
+  fixture.env["GITHUB_OUTPUT"] = join(fixture.dir, "output");
+  return fixture;
+}
+
+/** A published run whose record differs from the one that the staging job wrote. */
+function changeRecord(change: object): Fixture {
+  const fixture = publishedRun();
+  const record: object = JSON.parse(readFileSync(fixture.record, "utf8"));
+  writeFileSync(fixture.record, JSON.stringify({ ...record, ...change }));
   return fixture;
 }
 
@@ -29,7 +38,7 @@ function verify(fixture: Fixture, run = RUN_ID) {
   return fixture.run("verify-publication.ts", [fixture.record, run]);
 }
 
-// The fake npm and gh are Unix shebang scripts found through PATH; the workflow runs on Ubuntu.
+// The fake npm and gh are Unix shebang scripts found through PATH. The workflow runs on Ubuntu.
 // Each test starts many processes, which take seconds on a busy machine.
 describe.skipIf(process.platform === "win32")(
   "verifying the publication",
@@ -42,6 +51,9 @@ describe.skipIf(process.platform === "win32")(
       const result = verify(fixture);
 
       expect(result.status, result.stderr).toBe(0);
+      expect(readFileSync(join(fixture.dir, "output"), "utf8")).toBe(
+        `version=0.5.0\ncommit=${RELEASE_SHA}\n`,
+      );
       expect(result.stdout).toContain("ml-dsa@0.5.0");
       expect(result.stdout).toContain(RELEASE_SHA);
       expect(result.stdout).toContain(fixture.sha256);
@@ -63,6 +75,19 @@ describe.skipIf(process.platform === "win32")(
       expect(options).toContain("--deny-self-hosted-runners");
     });
 
+    it("accepts a published release whose recorded results predate today's rules for the checks", () => {
+      const fixture = changeRecord({
+        checks: [
+          { check: "quality", node: "v26.4.0" },
+          { check: "test-node-20", node: "v20.19.0", tests: { passed: 12, skipped: [] } },
+        ],
+      });
+
+      const result = verify(fixture);
+
+      expect(result.status, result.stderr).toBe(0);
+    });
+
     describe("while npm has not shown the evidence", () => {
       /** Requires a stop that says to wait, before anything was judged as wrong. */
       function expectPending(fixture: Fixture, reason: string): void {
@@ -73,6 +98,7 @@ describe.skipIf(process.platform === "win32")(
         expect(result.stderr).toContain(reason);
         expect(result.stderr).not.toMatch(/Mismatch|Unverifiable/);
         expect(result.stdout).toBe("");
+        expect(existsSync(join(fixture.dir, "output"))).toBe(false);
         expect(fixture.ghCalls()).toEqual([]);
       }
 
@@ -122,6 +148,18 @@ describe.skipIf(process.platform === "win32")(
 
         expectPending(fixture, "no provenance attestation");
       });
+
+      it("waits when the provenance entry has no bundle", () => {
+        const fixture = publishedRun();
+        fixture.scenario.responses[ATTESTATIONS_URL] = {
+          status: 200,
+          body: JSON.stringify({
+            attestations: [{ predicateType: "https://slsa.dev/provenance/v1" }],
+          }),
+        };
+
+        expectPending(fixture, "no provenance attestation");
+      });
     });
 
     describe("when the evidence contradicts the record", () => {
@@ -133,6 +171,7 @@ describe.skipIf(process.platform === "win32")(
         expect(result.stderr).toMatch(/Do not tag or announce/);
         expect(result.stderr).not.toMatch(/Pending|Unverifiable/);
         expect(result.stdout).toBe("");
+        expect(existsSync(join(fixture.dir, "output"))).toBe(false);
       }
 
       it("stops when latest names another version", () => {
@@ -241,13 +280,6 @@ describe.skipIf(process.platform === "win32")(
         expect(commands(fixture)).toHaveLength(before);
       }
 
-      function changeRecord(change: object): Fixture {
-        const fixture = publishedRun();
-        const record: object = JSON.parse(readFileSync(fixture.record, "utf8"));
-        writeFileSync(fixture.record, JSON.stringify({ ...record, ...change }));
-        return fixture;
-      }
-
       it("refuses the record of another run", () => {
         expectRefusal(publishedRun(), /record belongs to run 987654321, not 111/, "111");
       });
@@ -256,10 +288,6 @@ describe.skipIf(process.platform === "win32")(
         const fixture = changeRecord({ stage: { outcome: "uncertain", detail: "npm failed" } });
 
         expectRefusal(fixture, /outcome is uncertain: npm failed.*Do not approve or announce/s);
-      });
-
-      it("refuses a record without the evidence of a check", () => {
-        expectRefusal(changeRecord({ checks: [] }), /Missing evidence from the wasm check/);
       });
     });
   },

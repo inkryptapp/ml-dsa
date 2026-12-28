@@ -107,7 +107,7 @@ const FAKE_NPM = `#!/usr/bin/env node
 const { createHash } = require("node:crypto");
 const { appendFileSync, copyFileSync, readFileSync } = require("node:fs");
 const { basename, join } = require("node:path");
-const scenario = JSON.parse(readFileSync(process.env.FAKE_NPM_SCENARIO, "utf8"));
+const scenario = JSON.parse(readFileSync(process.env.FAKE_SCENARIO, "utf8"));
 const args = process.argv.slice(2);
 const { npm_config_userconfig: userconfig, npm_config_globalconfig: globalconfig } = process.env;
 appendFileSync(process.env.FAKE_NPM_LOG, JSON.stringify({
@@ -167,7 +167,7 @@ process.exit(answer.status ?? 0);
 
 const FAKE_GH = `#!/usr/bin/env node
 const { appendFileSync, readFileSync } = require("node:fs");
-const { answers } = JSON.parse(readFileSync(process.env.FAKE_NPM_SCENARIO, "utf8"));
+const { answers } = JSON.parse(readFileSync(process.env.FAKE_SCENARIO, "utf8"));
 const args = process.argv.slice(2);
 appendFileSync(process.env.FAKE_GH_LOG, JSON.stringify(args) + "\\n");
 const key = args.slice(0, 2).join(" ");
@@ -180,7 +180,7 @@ process.exit(answer.status ?? 0);
 /** Replaces `fetch` in every Node.js process of the fixture, which loads this with `--import`. */
 const FAKE_FETCH = `import { readFileSync } from "node:fs";
 globalThis.fetch = async (url) => {
-  const { responses } = JSON.parse(readFileSync(process.env.FAKE_NPM_SCENARIO, "utf8"));
+  const { responses } = JSON.parse(readFileSync(process.env.FAKE_SCENARIO, "utf8"));
   const response = responses[url];
   if (response === undefined) {
     throw new TypeError("fetch failed");
@@ -197,7 +197,7 @@ export interface Fixture {
   record: string;
   env: Record<string, string>;
   scenario: Scenario;
-  /** Writes the scenario the fake `npm` reads on its next call. */
+  /** Writes the scenario that the fakes read on their next call. */
   saveScenario(): void;
   calls(): Call[];
   /** The arguments of every `gh` command. */
@@ -282,7 +282,7 @@ export function createFixture(): Fixture {
     PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(":"),
     HOME: dir,
     TMPDIR: join(dir, "tmp"),
-    FAKE_NPM_SCENARIO: scenarioPath,
+    FAKE_SCENARIO: scenarioPath,
     FAKE_NPM_LOG: log,
     FAKE_NPM_PREFIX: prefix,
     FAKE_GH_LOG: ghLog,
@@ -388,7 +388,6 @@ export const PROVENANCE_BUNDLE = { mediaType: "application/vnd.dev.sigstore.bund
 /** What npm shows for the published version, from one `npm view` of the package. */
 export function publicView(fixture: Fixture, latest = "0.5.0") {
   return {
-    name: "ml-dsa",
     version: "0.5.0",
     dist: { integrity: `sha512-${sha512(fixture, "base64")}` },
     "dist-tags": { latest },

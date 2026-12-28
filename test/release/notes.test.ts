@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -13,17 +13,15 @@ function project() {
     ...repository,
     /** Generates the notes of `version` at `commit`, or the script's failure. */
     notes(commit: string, version: string): string {
-      const record = join(fixture.dir, "release-record.json");
       const output = join(fixture.dir, "notes.md");
-      writeFileSync(record, JSON.stringify({ commit, version }));
-      const result = fixture.run("notes.ts", [record, output], repository.checkout);
+      const result = fixture.run("notes.ts", [version, commit, output], repository.checkout);
       expect(result.status, result.stderr).toBe(0);
       return readFileSync(output, "utf8").trim();
     },
   };
 }
 
-// The fixture's fakes are Unix shebang scripts; the release workflow runs on Ubuntu.
+// The fixture's fakes are Unix shebang scripts. The announcing workflow runs on Ubuntu.
 // Each test starts many processes, which take seconds on a busy machine.
 describe.skipIf(process.platform === "win32")(
   "generating the release notes",
@@ -78,7 +76,8 @@ describe.skipIf(process.platform === "win32")(
       expect(notes(released, "0.5.0")).toBe(`## Breaking changes
 
 - **api:** rename keygen
-- drop the default export: import the named exports
+- drop the default export
+  - import the named exports
 
 ## Features
 
@@ -91,6 +90,39 @@ describe.skipIf(process.platform === "win32")(
 ## Refactoring
 
 - drop the default export`);
+    });
+
+    it("shows every breaking footer of a pull request body, without the text that follows", () => {
+      const { commit, notes } = project();
+      const released = commit(`feat(api)!: export named functions (#70)
+
+## Why
+
+Consumers imported everything through one object.
+
+BREAKING CHANGE: The default export is gone. Import the named functions,
+such as \`keygen\`.
+
+BREAKING CHANGE: \`verify\` throws for a long context.
+
+It returned \`false\` before.
+
+## Tests
+
+- Ran \`pnpm test\`: all passed.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)`);
+
+      expect(notes(released, "0.5.0")).toBe(`## Breaking changes
+
+- **api:** export named functions (#70)
+  - The default export is gone. Import the named functions,
+    such as \`keygen\`.
+  - \`verify\` throws for a long context.
+
+## Features
+
+- **api:** export named functions (#70)`);
     });
 
     it("keeps commits without a conventional type visible", () => {

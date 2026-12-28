@@ -24,8 +24,8 @@ interface Release {
 }
 
 /**
- * A published release that passed the `verify` job, which left the record and the notes for the
- * `announce` job. `previous` prepares the history before the release commit.
+ * A published release that passed the `verify` job, which left the version, the commit and the notes
+ * for the `announce` job. `previous` prepares the history before the release commit.
  */
 function verifiedRelease(previous?: (repository: Repository) => void): Release {
   const fixture = createFixture();
@@ -36,13 +36,24 @@ function verifiedRelease(previous?: (repository: Repository) => void): Release {
   repository.commit("feat: merged while the stage waited for approval");
   publish(fixture, released);
   const notes = join(fixture.dir, "notes.md");
-  for (const [script, ...args] of [
-    ["verify-publication.ts", fixture.record, RUN_ID],
-    ["notes.ts", fixture.record, notes],
-  ] as const) {
+  const output = join(fixture.dir, "output");
+  fixture.env["GITHUB_OUTPUT"] = output;
+  const run = (script: string, ...args: string[]) => {
     const result = fixture.run(script, args, repository.checkout);
     expect(result.status, result.stderr).toBe(0);
-  }
+  };
+  run("verify-publication.ts", fixture.record, RUN_ID);
+  const outputs = new Map(
+    readFileSync(output, "utf8")
+      .split("\n")
+      .map((line) => {
+        const [name = "", value = ""] = line.split("=");
+        return [name, value];
+      }),
+  );
+  const version = outputs.get("version") ?? "";
+  const commit = outputs.get("commit") ?? "";
+  run("notes.ts", version, commit, notes);
   fixture.scenario.answers["release view"] = { status: 1, stderr: "release not found\n" };
   fixture.scenario.answers["release create"] = {
     stdout: "https://github.com/inkryptapp/ml-dsa/releases/tag/v0.5.0\n",
@@ -52,7 +63,7 @@ function verifiedRelease(previous?: (repository: Repository) => void): Release {
     repository,
     released,
     notes,
-    announce: () => fixture.run("announce.ts", [fixture.record, notes], repository.checkout),
+    announce: () => fixture.run("announce.ts", [version, commit, notes], repository.checkout),
   };
 }
 
@@ -75,7 +86,7 @@ function installHook({ repository }: Release, name: string, script: string): voi
   chmodSync(path, 0o755);
 }
 
-// The fake npm and gh are Unix shebang scripts found through PATH; the workflow runs on Ubuntu.
+// The fake npm and gh are Unix shebang scripts found through PATH. The workflow runs on Ubuntu.
 // Each test starts many processes, which take seconds on a busy machine.
 describe.skipIf(process.platform === "win32")(
   "announcing a verified release",

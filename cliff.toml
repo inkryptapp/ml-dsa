@@ -1,6 +1,9 @@
 # Format of the GitHub Release notes that scripts/release/notes.ts generates.
 
 [changelog]
+# A footer's value runs to the next footer or the end of the message, and the message of a squash
+# commit is a pull request description with more sections. So only its first paragraph is shown.
+# `trim` strips the indentation of template lines, so an expression writes that of the footers.
 body = """
 {%- macro line(commit) -%}
 - {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim }}
@@ -10,7 +13,9 @@ body = """
 {%- if breaking %}## Breaking changes
 {% for commit in breaking %}
 {{ self::line(commit=commit) }}
-{%- if commit.breaking_description != commit.message %}: {{ commit.breaking_description | trim | indent(prefix="  ") }}{% endif %}
+{%- for footer in commit.footers | filter(attribute="breaking", value=true) %}
+{{ "  - " }}{{ footer.value | split(pat="\n\n") | first | trim | indent(prefix="    ") }}
+{%- endfor %}
 {%- endfor %}
 
 {% endif -%}

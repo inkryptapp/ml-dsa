@@ -87,7 +87,7 @@ describe("the announcing workflow", () => {
     expect(announce).toContain("\npermissions: {}\n");
     expect(jobs(announce)).toEqual(["verify", "announce"]);
     expect(job("verify", announce)).toContain(
-      "    permissions:\n      contents: read\n      actions: read\n    steps:\n",
+      "    if: github.ref == 'refs/heads/main'\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: read\n      actions: read\n",
     );
     expect(job("announce", announce)).toContain(
       "    needs: verify\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n",
@@ -95,25 +95,40 @@ describe("the announcing workflow", () => {
     // Without id-token and secrets, no job can publish to npm.
     expect(announce.match(/[\w-]+: write\b/g)).toEqual(["contents: write"]);
     expect(announce).not.toMatch(/secrets\.|NODE_AUTH_TOKEN|NPM_TOKEN|registry-url:|npm publish/);
-    // A condition or a tolerated failure could let the announcement follow a failed verification.
-    expect(announce).not.toMatch(/\bif:|continue-on-error/);
+    // Another condition or a tolerated failure could let the announcement follow a failed
+    // verification.
+    expect(announce.match(/\bif:.*$/gm)).toEqual(["if: github.ref == 'refs/heads/main'"]);
+    expect(announce).not.toContain("continue-on-error");
   });
 
-  it("verifies the record of the given run before it hands it on", () => {
+  it("verifies the record of the given run before any dependency is installed", () => {
     const verify = job("verify", announce);
     const steps = [
       "name: release-record\n          run-id: ${{ inputs.run-id }}",
-      "node scripts/release/verify-publication.ts",
+      "id: publication\n        run: >-\n          node scripts/release/verify-publication.ts",
+      "pnpm/action-setup@",
+      "pnpm install",
       "node scripts/release/notes.ts",
-      "name: verified-release",
+      "name: release-notes",
     ].map((step) => verify.indexOf(step));
     expect(steps).not.toContain(-1);
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
   });
 
+  it("hands the verified identity on as job outputs, and only the notes as a file", () => {
+    expect(job("verify", announce)).toContain(
+      "    outputs:\n      version: ${{ steps.publication.outputs.version }}\n      commit: ${{ steps.publication.outputs.commit }}\n",
+    );
+    expect(announce).toContain("          path: ${{ runner.temp }}/notes.md\n");
+    const announcing = job("announce", announce);
+    expect(announcing).toContain("VERSION: ${{ needs.verify.outputs.version }}");
+    expect(announcing).toContain("COMMIT: ${{ needs.verify.outputs.commit }}");
+    expect(announcing).not.toContain("release-record");
+  });
+
   it("announces the verified release alone, so a retry never contacts npm", () => {
     const announcing = job("announce", announce);
-    expect(announcing).toContain("          name: verified-release\n");
+    expect(announcing).toContain("          name: release-notes\n");
     expect(announcing).toContain("node scripts/release/announce.ts");
     expect(announcing).not.toMatch(/npm|inputs\.|run-id:/);
   });

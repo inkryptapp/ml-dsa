@@ -1,13 +1,11 @@
-// Tags the recorded commit of a verified publication and creates its GitHub Release.
+// Tags the release commit of a verified publication and creates its GitHub Release.
 //
-//   node scripts/release/announce.ts <release-record.json> <notes.md>
+//   node scripts/release/announce.ts <version> <commit> <notes.md>
 //
-// The `announce` job in .github/workflows/announce.yml runs this on the record that its `verify`
-// job matched to the public npm version. It never contacts npm. Run from a checkout that has the
-// recorded commit and may push to `origin`. Safe to repeat: it reuses a tag that resolves to the
-// recorded commit and leaves a published release alone. It never moves a tag.
-import { readFileSync } from "node:fs";
-
+// The `announce` job in .github/workflows/announce.yml runs this with the version and the commit
+// that its `verify` job matched to the public npm version. It never contacts npm. Run from a
+// checkout that has the commit and may push to `origin`. Safe to repeat: it reuses a tag that
+// resolves to the commit and leaves a published release alone. It never moves a tag.
 import { REPOSITORY, Stop, get, main, parseJson, run } from "./release.ts";
 
 /** Reads the commit that `tag` resolves to on the remote, or undefined if the tag is missing. */
@@ -30,13 +28,11 @@ function remoteCommit(tag: string): string | undefined {
 }
 
 await main(() => {
-  const [recordPath = "", notes = ""] = process.argv.slice(2);
-  if (recordPath === "" || notes === "") {
-    throw new Stop(["Usage: node scripts/release/announce.ts <release-record.json> <notes.md>"]);
+  const [version = "", commit = "", notes = ""] = process.argv.slice(2);
+  if (version === "" || commit === "" || notes === "") {
+    throw new Stop(["Usage: node scripts/release/announce.ts <version> <commit> <notes.md>"]);
   }
-  const record = parseJson(readFileSync(recordPath, "utf8"));
-  const commit = String(get(record, "commit"));
-  const tag = `v${String(get(record, "version"))}`;
+  const tag = `v${version}`;
 
   if (remoteCommit(tag) === undefined) {
     const pushed = run("git", ["push", "origin", `${commit}:refs/tags/${tag}`]);

@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { readStagedRecord } from "./checks.ts";
+import { CHECK_NAMES, readEvidence } from "./checks.ts";
 import {
   DIST_TAG,
   PUBLIC_REGISTRY,
@@ -23,6 +23,7 @@ import {
   main,
   npm,
   parseJson,
+  readStagedRecord,
 } from "./release.ts";
 
 await main(() => {
@@ -40,6 +41,19 @@ await main(() => {
 
   const reasons: string[] = [];
   const sha256 = String(get(record, "tarball", "sha256"));
+  const recorded = get(record, "checks");
+  const entries: unknown[] = Array.isArray(recorded) ? recorded : [];
+  for (const check of CHECK_NAMES) {
+    const entry = entries.find((candidate) => get(candidate, "check") === check);
+    const result = readEvidence(check, entry, sha256);
+    if (Array.isArray(result)) {
+      reasons.push(...result);
+    }
+  }
+  if (reasons.length > 0) {
+    throw new Stop(reasons);
+  }
+
   const registry = `--registry=${PUBLIC_REGISTRY}`;
   // Shows npm's errors even when the npm configuration silences them.
   const loglevel = "--loglevel=error";

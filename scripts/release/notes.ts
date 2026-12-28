@@ -1,25 +1,22 @@
-// Generates the GitHub Release notes of a recorded release with git-cliff.
+// Generates the GitHub Release notes of a verified release with git-cliff.
 //
-//   node scripts/release/notes.ts <release-record.json> <notes.md>
+//   node scripts/release/notes.ts <version> <commit> <notes.md>
 //
 // Run from a checkout with the full history and tags. The notes cover the commits after the
-// previous release tag through the recorded commit, or the whole history through that commit for
+// previous release tag through the release commit, or the whole history through that commit for
 // the first release. cliff.toml sets their format.
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runGitCliff } from "git-cliff";
 
-import { Stop, get, main, parseJson, run } from "./release.ts";
+import { Stop, main, run } from "./release.ts";
 
 await main(async () => {
-  const [recordPath = "", output = ""] = process.argv.slice(2);
-  if (recordPath === "" || output === "") {
-    throw new Stop(["Usage: node scripts/release/notes.ts <release-record.json> <notes.md>"]);
+  const [version = "", commit = "", output = ""] = process.argv.slice(2);
+  if (version === "" || commit === "" || output === "") {
+    throw new Stop(["Usage: node scripts/release/notes.ts <version> <commit> <notes.md>"]);
   }
-  const record = parseJson(readFileSync(recordPath, "utf8"));
-  const commit = String(get(record, "commit"));
-  const tag = `v${String(get(record, "version"))}`;
+  const tag = `v${version}`;
 
   const merged = run("git", ["tag", "--merged", commit, "--sort=-version:refname"]);
   if (merged.status !== 0) {

@@ -1,6 +1,6 @@
 // The checks that a merge and a release both require, and the evidence each of them leaves.
-// .github/workflows/checks.yml runs them. The merge gate, the staging job and the verification of a
-// stage and of its publication all judge their evidence with these rules.
+// .github/workflows/checks.yml runs them. The merge gate, the staging job and the maintainer's
+// stage verification all judge their evidence with these rules.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -326,36 +326,4 @@ export function collectEvidence(directory: string, sha256: string): CheckEvidenc
     throw new Stop(problems);
   }
   return results.flatMap((result) => (Array.isArray(result) ? [] : [result]));
-}
-
-/**
- * Reads a release record. Requires it to come from run `runId`, to say that the run staged its
- * tarball and to hold passing evidence of every check for that tarball.
- */
-export function readStagedRecord(path: string, runId: string): unknown {
-  const record = parseJson(readFileSync(path, "utf8"));
-  const recordedRun = get(record, "run", "id");
-  if (recordedRun !== runId) {
-    throw new Stop([`The record belongs to run ${String(recordedRun)}, not ${runId}`]);
-  }
-  const outcome = get(record, "stage", "outcome");
-  if (outcome !== "staged") {
-    throw new Stop([
-      `The run's submission outcome is ${String(outcome)}: ${String(get(record, "stage", "detail"))}`,
-      "Do not approve or announce a stage from this run. Reject any stage it left by ID with npm " +
-        "2FA, then dispatch a fresh run.",
-    ]);
-  }
-  const sha256 = String(get(record, "tarball", "sha256"));
-  const recorded = get(record, "checks");
-  const entries: unknown[] = Array.isArray(recorded) ? recorded : [];
-  const reasons = CHECK_NAMES.flatMap((check) => {
-    const entry = entries.find((candidate) => get(candidate, "check") === check);
-    const result = readEvidence(check, entry, sha256);
-    return Array.isArray(result) ? result : [];
-  });
-  if (reasons.length > 0) {
-    throw new Stop(reasons);
-  }
-  return record;
 }
