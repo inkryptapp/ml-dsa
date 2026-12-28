@@ -135,6 +135,34 @@ It returned \`false\` before.
       );
     });
 
+    it("ends the explanation of a breaking change at a blank line with CRLF or spaces", () => {
+      const { commit, notes } = project();
+      commit(
+        "feat!: rename keygen\r\n\r\nBREAKING CHANGE: call keygen\r\n\r\n## Tests\r\n\r\nPassed.",
+      );
+      const released = commit("feat!: rename sign\n\nBREAKING CHANGE: call sign\n  \n## Tests");
+
+      expect(notes(released, "0.5.0")).toBe(`## Breaking changes
+
+- rename keygen
+  - call keygen
+- rename sign
+  - call sign
+
+## Features
+
+- rename keygen
+- rename sign`);
+    });
+
+    it("does not take a word that starts like a type for that type", () => {
+      const { commit, notes } = project();
+      commit("fix typo");
+      const released = commit("circular dependencies");
+
+      expect(notes(released, "0.5.0")).toBe("## Other\n\n- fix typo\n- circular dependencies");
+    });
+
     it("gives the same notes when an earlier attempt already created the tag", () => {
       const { commit, git, notes } = project();
       git("tag", "v0.4.0", commit("feat: work of 0.4.0"));

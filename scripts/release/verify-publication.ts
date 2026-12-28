@@ -20,6 +20,7 @@ import {
   DIST_TAG,
   PACKAGE,
   PUBLIC_REGISTRY,
+  RELEASE_VERSION,
   REPOSITORY,
   Stop,
   WORKFLOW,
@@ -91,6 +92,10 @@ await main(async () => {
   }
   const record = readStagedRecord(recordPath, runId);
   const version = String(get(record, "version"));
+  // npm would read other text after `ml-dsa@` as another source and could run code from there.
+  if (!RELEASE_VERSION.test(version)) {
+    throw new Stop([`The recorded version ${version} is not a release version x.y.z`]);
+  }
   const commit = String(get(record, "commit"));
   const sha256 = String(get(record, "tarball", "sha256"));
   const integrity = String(get(record, "tarball", "integrity"));

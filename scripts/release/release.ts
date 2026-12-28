@@ -88,6 +88,9 @@ export function parseJson(text: string): unknown {
   }
 }
 
+/** A version under the `latest` tag: x.y.z without a prerelease or build suffix. */
+export const RELEASE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
 /** Reads a release record. Requires it to come from run `runId` and to say that the run staged. */
 export function readStagedRecord(path: string, runId: string): unknown {
   const record = parseJson(readFileSync(path, "utf8"));
@@ -100,7 +103,8 @@ export function readStagedRecord(path: string, runId: string): unknown {
     throw new Stop([
       `The run's submission outcome is ${String(outcome)}: ${String(get(record, "stage", "detail"))}`,
       "Do not approve or announce a stage from this run. Reject any stage it left by ID with npm " +
-        "2FA, then dispatch a fresh run.",
+        "2FA, then dispatch a fresh run. If the version is already public, investigate instead and " +
+        "never publish it again.",
     ]);
   }
   return record;
@@ -158,7 +162,7 @@ export function confirmDispatch(env: Env): Dispatch {
     `The run SHA ${env["GITHUB_SHA"]} is not the reviewed release commit ${env["RELEASE_SHA"]}`,
   );
   expect(
-    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(env["RELEASE_VERSION"] ?? ""),
+    RELEASE_VERSION.test(env["RELEASE_VERSION"] ?? ""),
     `The version must be a release version x.y.z for the ${DIST_TAG} tag, not ${env["RELEASE_VERSION"]}`,
   );
   expect(

@@ -480,7 +480,8 @@ export function createRepository(fixture: Fixture): Repository {
     remote,
     git,
     commit(message) {
-      git("commit", "--quiet", "--allow-empty", "--message", message);
+      // Like GitHub's squash merge, store the message as given, with its trailing whitespace.
+      git("commit", "--quiet", "--allow-empty", "--cleanup=verbatim", "--message", message);
       git("push", "--quiet", "origin", "main");
       return git("rev-parse", "HEAD");
     },

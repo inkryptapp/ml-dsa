@@ -88,6 +88,17 @@ describe.skipIf(process.platform === "win32")(
       expect(result.status, result.stderr).toBe(0);
     });
 
+    it("never passes npm a version that names another source, such as a Git repository", () => {
+      const fixture = changeRecord({ version: "git+https://example.com/other.git" });
+      const before = fixture.calls().length;
+
+      const result = verify(fixture);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("is not a release version x.y.z");
+      expect(fixture.calls()).toHaveLength(before);
+    });
+
     describe("while npm has not shown the evidence", () => {
       /** Requires a stop that says to wait, before anything was judged as wrong. */
       function expectPending(fixture: Fixture, reason: string): void {
@@ -287,7 +298,10 @@ describe.skipIf(process.platform === "win32")(
       it("refuses a run that did not record a staged submission", () => {
         const fixture = changeRecord({ stage: { outcome: "uncertain", detail: "npm failed" } });
 
-        expectRefusal(fixture, /outcome is uncertain: npm failed.*Do not approve or announce/s);
+        expectRefusal(
+          fixture,
+          /outcome is uncertain: npm failed.*Do not approve or announce.*never publish it again/s,
+        );
       });
     });
   },
