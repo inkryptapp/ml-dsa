@@ -48,9 +48,12 @@ jobs:
       - name: Run the procedure
         env:
           IOS: ${{ inputs.ios || '27.2' }}
+          # Safari in an iPhone 18 Pro or Pro Max can hang on this runner image:
+          # https://github.com/actions/runner-images/issues/15608
+          IPHONE: iPhone 17e
         run: |
-          device=$(xcrun simctl list devices available --json | jq -er --arg ios "$IOS" \
-            '[.devices | to_entries[] | select(.key | endswith("iOS-" + ($ios | gsub("[.]"; "-")))) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          device=$(xcrun simctl list devices available --json | jq -er --arg ios "$IOS" --arg iphone "$IPHONE" \
+            '[.devices | to_entries[] | select(.key | endswith("iOS-" + ($ios | gsub("[.]"; "-")))) | .value[] | select(.name == $iphone)][0].udid')
           xcrun simctl bootstatus "$device" -b
 
           # The first start of Safari on a new device can take longer than the procedure waits
@@ -73,7 +76,7 @@ jobs:
 
           # A pull request has no candidate, so the command packs the checkout.
           log="$RUNNER_TEMP/procedure.log"
-          node scripts/browser/main.ts --serve "Safari on iOS $IOS Simulator" --out "$RUNNER_TEMP/evidence" \
+          node scripts/browser/main.ts --serve "Safari on iOS $IOS Simulator ($IPHONE)" --out "$RUNNER_TEMP/evidence" \
             $(find "$RUNNER_TEMP/candidate" -name '*.tgz' -exec echo --tarball {} \; 2>/dev/null) > "$log" 2>&1 &
           procedure=$!
           until url=$(grep -Eo 'http://[^ ]+' "$log"); do
