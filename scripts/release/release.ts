@@ -1,4 +1,4 @@
-// Release identity, dispatch and tooling rules shared by the release workflow and the
+// Release identity, dispatch and tooling rules shared by the release workflows and the
 // maintainer's scripts. checks.ts holds the rules for the evidence of the checks.
 // docs/releasing.md describes the procedure they enforce.
 import { spawnSync } from "node:child_process";
@@ -13,7 +13,7 @@ export const PACKAGE = "ml-dsa";
 export const REPOSITORY = "inkryptapp/ml-dsa";
 export const WORKFLOW = `${REPOSITORY}/.github/workflows/release.yml@refs/heads/main`;
 export const DIST_TAG = "latest";
-/** The maintainer's scripts read stages and versions here, whatever the npm configuration says. */
+/** The scripts read stages and published versions here, whatever the npm configuration says. */
 export const PUBLIC_REGISTRY = "https://registry.npmjs.org/";
 export const NODE_MINIMUM = "22.14.0";
 export const NPM_MINIMUM = "11.15.0";
@@ -178,14 +178,18 @@ export function confirmDispatch(env: Env): Dispatch {
   };
 }
 
-export interface NpmResult {
+export interface CommandResult {
   status: number | null;
   stdout: string;
   stderr: string;
 }
 
-export function npm(args: string[], options: { cwd?: string; env?: Env } = {}): NpmResult {
-  const result = spawnSync("npm", args, {
+export function run(
+  command: "npm" | "gh" | "git",
+  args: string[],
+  options: { cwd?: string; env?: Env } = {},
+): CommandResult {
+  const result = spawnSync(command, args, {
     cwd: options.cwd,
     env: options.env ?? process.env,
     encoding: "utf8",
@@ -195,6 +199,9 @@ export function npm(args: string[], options: { cwd?: string; env?: Env } = {}): 
   }
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
+
+export const npm = (args: string[], options?: { cwd?: string; env?: Env }): CommandResult =>
+  run("npm", args, options);
 
 /**
  * Checks the Node.js runtime and the npm CLI on PATH against the release minimums and against the
@@ -237,9 +244,9 @@ export function checkTooling(env: Env): { node: string; npm: string } {
 }
 
 /** Runs a script's main function and turns a Stop into a readable failure. */
-export async function main(run: () => void | Promise<void>): Promise<void> {
+export async function main(script: () => void | Promise<void>): Promise<void> {
   try {
-    await run();
+    await script();
   } catch (error) {
     if (error instanceof Stop) {
       const annotation = process.env["GITHUB_ACTIONS"] === "true" ? "::error::" : "";

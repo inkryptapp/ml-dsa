@@ -13,10 +13,10 @@ import { basename, dirname, isAbsolute, join } from "node:path";
 
 import { collectEvidence } from "./checks.ts";
 import {
+  type CommandResult,
   DIST_TAG,
   PACKAGE,
   PUBLIC_REGISTRY,
-  type NpmResult,
   type ReleaseRecord,
   type StageOutcome,
   Stop,
@@ -31,7 +31,7 @@ import {
 } from "./release.ts";
 
 /** Reads what `npm stage publish --json` reported and decides whether the tested bytes are staged. */
-function classify(result: NpmResult, version: string, integrity: string): StageOutcome {
+function classify(result: CommandResult, version: string, integrity: string): StageOutcome {
   if (result.status !== 0) {
     return {
       outcome: "uncertain",

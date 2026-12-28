@@ -1,0 +1,117 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { createFixture, createRepository } from "./harness.ts";
+
+/** A repository and the notes that the script writes for a release of one of its commits. */
+function project() {
+  const fixture = createFixture();
+  const repository = createRepository(fixture);
+  return {
+    ...repository,
+    /** Generates the notes of `version` at `commit`, or the script's failure. */
+    notes(commit: string, version: string): string {
+      const record = join(fixture.dir, "release-record.json");
+      const output = join(fixture.dir, "notes.md");
+      writeFileSync(record, JSON.stringify({ commit, version }));
+      const result = fixture.run("notes.ts", [record, output], repository.checkout);
+      expect(result.status, result.stderr).toBe(0);
+      return readFileSync(output, "utf8").trim();
+    },
+  };
+}
+
+// The fixture's fakes are Unix shebang scripts; the release workflow runs on Ubuntu.
+// Each test starts many processes, which take seconds on a busy machine.
+describe.skipIf(process.platform === "win32")(
+  "generating the release notes",
+  { timeout: 30_000 },
+  () => {
+    it("covers the whole history through the recorded commit for the first release", () => {
+      const { commit, notes } = project();
+      commit("docs: establish the project");
+      commit("feat: derive public keys");
+      const released = commit("fix(wasm): keep the stack aligned (#7)");
+      commit("feat: added after the release commit");
+
+      expect(notes(released, "0.5.0")).toBe(`## Features
+
+- derive public keys
+
+## Bug fixes
+
+- **wasm:** keep the stack aligned (#7)
+
+## Documentation
+
+- establish the project`);
+    });
+
+    it("starts after the previous release tag, which is the highest version in the history", () => {
+      const { commit, git, notes } = project();
+      for (const version of ["0.9.0", "0.10.0"]) {
+        git("tag", `v${version}`, commit(`feat: work of ${version}`));
+      }
+      git("tag", "v1.0.0-rc.1", commit("feat: work after the previous release"));
+      const released = commit("fix: a later fix");
+      git("tag", "v2.0.0", commit("feat: a release after this one"));
+
+      expect(notes(released, "0.11.0")).toBe(`## Features
+
+- work after the previous release
+
+## Bug fixes
+
+- a later fix`);
+    });
+
+    it("puts breaking changes first, with their explanation, and keeps them in their group", () => {
+      const { commit, notes } = project();
+      commit("fix: an ordinary fix");
+      commit("feat(api)!: rename keygen");
+      const released = commit(
+        "refactor: drop the default export\n\nBody text.\n\nBREAKING CHANGE: import the named exports",
+      );
+
+      expect(notes(released, "0.5.0")).toBe(`## Breaking changes
+
+- **api:** rename keygen
+- drop the default export: import the named exports
+
+## Features
+
+- **api:** rename keygen
+
+## Bug fixes
+
+- an ordinary fix
+
+## Refactoring
+
+- drop the default export`);
+    });
+
+    it("keeps commits without a conventional type visible", () => {
+      const { commit, notes } = project();
+      commit("feat: derive public keys");
+      const released = commit("Merge pull request #46 from inkryptapp/feat\n\nA body.");
+
+      expect(notes(released, "0.5.0")).toContain(
+        "## Other\n\n- Merge pull request #46 from inkryptapp/feat",
+      );
+    });
+
+    it("gives the same notes when an earlier attempt already created the tag", () => {
+      const { commit, git, notes } = project();
+      git("tag", "v0.4.0", commit("feat: work of 0.4.0"));
+      const released = commit("feat: work of 0.5.0");
+      const before = notes(released, "0.5.0");
+      git("tag", "v0.5.0", released);
+
+      expect(notes(released, "0.5.0")).toBe(before);
+      expect(before).toBe("## Features\n\n- work of 0.5.0");
+    });
+  },
+);

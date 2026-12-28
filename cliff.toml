@@ -1,0 +1,49 @@
+# Format of the GitHub Release notes that scripts/release/notes.ts generates.
+
+[changelog]
+body = """
+{%- macro line(commit) -%}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim }}
+{%- endmacro -%}
+
+{%- set breaking = commits | filter(attribute="breaking", value=true) -%}
+{%- if breaking %}## Breaking changes
+{% for commit in breaking %}
+{{ self::line(commit=commit) }}
+{%- if commit.breaking_description != commit.message %}: {{ commit.breaking_description | trim | indent(prefix="  ") }}{% endif %}
+{%- endfor %}
+
+{% endif -%}
+
+{%- for group, commits in commits | group_by(attribute="group") -%}
+## {{ group | striptags }}
+{% for commit in commits %}
+{{ self::line(commit=commit) }}
+{%- endfor %}
+
+{% endfor -%}
+"""
+trim = true
+
+[git]
+# Other tags, such as those of release candidates, do not split the notes.
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+conventional_commits = true
+# Merge commits and other messages without a type stay visible under "Other".
+filter_unconventional = false
+# The HTML comments put the groups in this order. The template strips them.
+commit_parsers = [
+  { message = "^feat", group = "<!-- 00 -->Features" },
+  { message = "^fix", group = "<!-- 01 -->Bug fixes" },
+  { message = "^perf", group = "<!-- 02 -->Performance" },
+  { message = "^revert", group = "<!-- 03 -->Reverts" },
+  { message = "^refactor", group = "<!-- 04 -->Refactoring" },
+  { message = "^docs", group = "<!-- 05 -->Documentation" },
+  { message = "^test", group = "<!-- 06 -->Tests" },
+  { message = "^build", group = "<!-- 07 -->Build" },
+  { message = "^ci", group = "<!-- 08 -->Continuous integration" },
+  { message = "^style", group = "<!-- 09 -->Style" },
+  { message = "^chore", group = "<!-- 10 -->Chores" },
+  { message = ".*", group = "<!-- 11 -->Other" },
+]
+sort_commits = "oldest"

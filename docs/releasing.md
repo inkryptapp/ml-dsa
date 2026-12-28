@@ -1,14 +1,15 @@
 # Releasing
 
-This procedure takes a reviewed commit on `main` to a pending npm stage that a maintainer approves with npm two-factor authentication (2FA). The release workflow, [`.github/workflows/release.yml`](../.github/workflows/release.yml), builds one tarball, tests that file and submits the same file with `npm stage publish`. The workflow cannot publish, approve, change dist-tags, create tags or use an npm token.
+This procedure takes a reviewed commit on `main` to a public npm version, a Git tag and a GitHub Release. A maintainer approves the version with npm two-factor authentication (2FA). The release workflow, [`.github/workflows/release.yml`](../.github/workflows/release.yml), builds one tarball, tests that file and submits the same file with `npm stage publish`. The workflow cannot publish, approve, change dist-tags, create tags or use an npm token.
 
-Publication verification, Git tags and GitHub Release notes come after approval and are not part of this workflow.
+After the approval, the announcing workflow, [`.github/workflows/announce.yml`](../.github/workflows/announce.yml), verifies the public version against the record of the release run. Only then does it create the tag and the GitHub Release. It cannot publish to npm.
 
 ## Who does what
 
 | Actor                      | Can do                                                                                              | Cannot do                                                                    |
 | -------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Release workflow           | Build, test and stage the tarball through GitHub Actions OpenID Connect (OIDC). Record the release. | Publish, approve, reject, change dist-tags, create tags or use an npm token. |
+| Announcing workflow        | Verify the public version. Tag the recorded commit and create the GitHub Release.                   | Publish or stage on npm, move a tag or change a published release.           |
 | npm maintainer with 2FA    | Inspect, download, approve and reject stages by ID. Configure the trusted publisher.                | Approve without the checks in [Verify the stage](#verify-the-stage).         |
 | GitHub repository settings | Hold the workflow file on `main`. Limit the `npm-stage` environment to `main`.                      | Promote an npm stage. A GitHub environment review is not an npm approval.    |
 
@@ -110,12 +111,14 @@ Approve only after every check in this section passes. Missing or inconsistent e
 2. Open the run page and confirm that every job passed and that the run SHA is the reviewed release commit. Compare the package, version, commit and workflow that the script prints with the run.
 3. Confirm that GitHub private vulnerability reporting is turned on and verified, and that the reporting route in [`SECURITY.md`](../SECURITY.md) is correct. Follow [For maintainers: turn on private reporting](../SECURITY.md#for-maintainers-turn-on-private-reporting) and record its date and result with the release evidence. This applies to every approval, including the first release.
 4. Open the build audit and real-browser evidence URLs from the record. Confirm that they cover this commit or, for `reuse`, that the reuse rule applies.
-5. Open the provenance transparency log entry that the script prints. Confirm that its signing certificate names repository `inkryptapp/ml-dsa`, workflow `.github/workflows/release.yml` on `refs/heads/main`, the reviewed commit and the run ID. The entry holds only a hash of the signed provenance statement, so it does not show the package or its digest. Publication verification after approval has to confirm that the attestation npm publishes names `pkg:npm/ml-dsa@<version>` with the SHA-512 digest that the script prints.
+5. Open the provenance transparency log entry that the script prints. Confirm that its signing certificate names repository `inkryptapp/ml-dsa`, workflow `.github/workflows/release.yml` on `refs/heads/main`, the reviewed commit and the run ID. The entry holds only a hash of the signed provenance statement, so it does not show the package or its digest. The [announcing workflow](#verify-the-publication-and-announce-it) checks both after the approval, in the attestation that npm publishes.
 6. Approve that stage ID, and only that one, with npm 2FA:
 
    ```sh
    npm stage approve <stage-id> --registry=https://registry.npmjs.org/
    ```
+
+7. [Verify the publication and announce it](#verify-the-publication-and-announce-it).
 
 If any check fails, reject the stage by its ID with npm 2FA and do not approve it:
 
@@ -125,9 +128,60 @@ npm stage reject <stage-id> --registry=https://registry.npmjs.org/
 
 Review each new stage ID independently. A stage's dist-tag cannot change, so a wrong tag needs a rejection and a new stage.
 
+## Verify the publication and announce it
+
+After you approve the stage, dispatch the announcing workflow with the ID of the release run:
+
+```sh
+gh workflow run announce.yml --repo inkryptapp/ml-dsa --ref main -f run-id=<run-id>
+```
+
+`main` can have moved since the release. The workflow tags the commit in the release record, not the head of `main`.
+
+| Job        | What it does                                                                                                                                                                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `verify`   | Downloads the `release-record` artifact of the run. Requires the outcome `staged` and passing evidence from every check. Matches the public version to the record, then generates the release notes. Has only `contents: read` and `actions: read`. |
+| `announce` | Runs only if `verify` passed. Creates the tag `v<version>` at the recorded commit, reads it back from GitHub, and creates the GitHub Release with the notes. Has only `contents: write`.                                                            |
+
+`verify` requires all of the following:
+
+- `ml-dsa@<version>` is public, and `latest` names the same version.
+- The SHA-256 and SHA-512 of the downloaded public tarball match the record.
+- `gh attestation verify` accepts the signature of the provenance attestation that npm serves for the tarball.
+- The attestation names `pkg:npm/ml-dsa@<version>` with that SHA-512, the repository `inkryptapp/ml-dsa`, `release.yml` on `refs/heads/main`, the recorded commit and the release run.
+
+If one of these fails, the workflow creates no tag and no release. The first word of the error says what to do:
+
+| Error          | Meaning                                                                                                                          | Next step                                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Pending`      | npm does not show the version, the tarball or the provenance yet, or the registry did not answer.                                | Confirm that the stage was approved. Wait, then dispatch the workflow again. If the provenance stays missing, investigate as for `Mismatch`. |
+| `Mismatch`     | The public version, `latest`, the bytes or the provenance differ from the record.                                                | Do not tag, announce or publish again. Find the cause first.                                                                                 |
+| `Unverifiable` | `gh` could not verify the provenance. It reports a network failure and a wrong signature, repository or tarball in the same way. | Read the error of `gh`. Dispatch the workflow again if the cause was temporary. Otherwise investigate as for `Mismatch`.                     |
+
+### The release notes
+
+[git-cliff](https://git-cliff.org) generates the notes with [`cliff.toml`](../cliff.toml). They cover the commits after the previous release tag through the recorded commit. The previous release tag is the highest `v<x.y.z>` tag in the history of that commit. The first release covers the whole history through its commit.
+
+Breaking changes come first. All commits follow, grouped by Conventional Commit type. The notes stay in the GitHub Release, and the repository keeps no changelog file.
+
+### Retry the announcement
+
+If only the `announce` job failed, open the run and select **Re-run failed jobs**. The job uses the release that `verify` already matched, even if `main` moved or a later version took `latest`. It does not contact npm. It reuses a tag that resolves to the recorded commit, and it changes nothing if the release is already published.
+
+The job stops in these cases, which need a maintainer:
+
+- **The tag resolves to another commit.** Do not announce the version. Find out who created the tag and why before you change it.
+- **A draft release of the tag exists.** Delete the draft, then re-run the failed job.
+- **GitHub refuses the new tag.** GitHub can refuse it if the workflow files at the recorded commit differ from those on `main`, because the job's token cannot change workflows. Create the tag with your own credentials, then re-run the failed job:
+
+  ```sh
+  git fetch origin main
+  git push origin <recorded commit SHA>:refs/tags/v<version>
+  ```
+
 ## Stop rules
 
-The workflow stops before submission, and submits nothing, when:
+The release workflow stops before submission, and submits nothing, when:
 
 - the run is not a dispatch of `inkryptapp/ml-dsa/.github/workflows/release.yml` on `main`, or the run SHA is not `release-sha`;
 - the run is a re-run (attempt 2 or later), or `registry-checked` is not `true`;
@@ -150,11 +204,13 @@ After `npm stage publish` runs, the job ends in one of these outcomes:
 
 ## Retry
 
-The workflow never retries a submission and has no fallback.
+This section covers a submission to npm. For a failure after the approval, see [Retry the announcement](#retry-the-announcement).
+
+The release workflow never retries a submission and has no fallback.
 
 1. Repeat the **Registry state** commands in [Prepare the evidence](#prepare-the-evidence) and open the npm website's **Staged Packages** tab to see pending stages and the public registry state.
 2. If a stage of the version exists, reject it by its ID with npm 2FA. Never approve a stage from a run whose outcome is not `staged`.
-3. If the version is already public, never publish it again. Continue with publication verification.
+3. If the version is already public, never publish it again. If its run recorded the outcome `staged`, continue with [Verify the publication and announce it](#verify-the-publication-and-announce-it). Otherwise investigate, because the announcing workflow refuses any other outcome.
 4. Resolve the cause. Then dispatch a fresh run. A re-run of the same run cannot submit. Every replacement tarball needs a fresh run with all release checks and evidence.
 
 Stop and ask for a new maintainer decision before you change the package name, use an npm token or relax the approval.

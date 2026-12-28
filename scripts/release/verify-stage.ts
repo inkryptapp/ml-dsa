@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { CHECK_NAMES, readEvidence } from "./checks.ts";
+import { readStagedRecord } from "./checks.ts";
 import {
   DIST_TAG,
   PUBLIC_REGISTRY,
@@ -32,20 +32,7 @@ await main(() => {
       "Usage: node scripts/release/verify-stage.ts <release-record.json> <run-id> <stage-id>",
     ]);
   }
-  const record = parseJson(readFileSync(recordPath, "utf8"));
-
-  const recordedRun = get(record, "run", "id");
-  if (recordedRun !== runId) {
-    throw new Stop([`The record belongs to run ${String(recordedRun)}, not ${runId}`]);
-  }
-  const outcome = get(record, "stage", "outcome");
-  if (outcome !== "staged") {
-    throw new Stop([
-      `The run's submission outcome is ${String(outcome)}: ${String(get(record, "stage", "detail"))}`,
-      "Do not approve a stage from this run. Reject any stage it left by ID with npm 2FA, " +
-        "then dispatch a fresh run.",
-    ]);
-  }
+  const record = readStagedRecord(recordPath, runId);
   const recordedStage = get(record, "stage", "id");
   if (recordedStage !== stageId) {
     throw new Stop([`The run ${runId} staged ${String(recordedStage)}, not ${stageId}`]);
@@ -53,19 +40,6 @@ await main(() => {
 
   const reasons: string[] = [];
   const sha256 = String(get(record, "tarball", "sha256"));
-  const recorded = get(record, "checks");
-  const entries: unknown[] = Array.isArray(recorded) ? recorded : [];
-  for (const check of CHECK_NAMES) {
-    const entry = entries.find((candidate) => get(candidate, "check") === check);
-    const result = readEvidence(check, entry, sha256);
-    if (Array.isArray(result)) {
-      reasons.push(...result);
-    }
-  }
-  if (reasons.length > 0) {
-    throw new Stop(reasons);
-  }
-
   const registry = `--registry=${PUBLIC_REGISTRY}`;
   // Shows npm's errors even when the npm configuration silences them.
   const loglevel = "--loglevel=error";

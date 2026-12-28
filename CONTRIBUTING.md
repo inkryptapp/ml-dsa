@@ -129,4 +129,6 @@ Write commit messages in [Conventional Commits](https://www.conventionalcommits.
   printf '%s\n' 'feat: verify ML-DSA-87 signatures' | pnpm run check:pr-title
   ```
 
+- Mark a breaking change with `!` in the title or with a `BREAKING CHANGE: <explanation>` footer in the description, which becomes the body of the squash commit. The [release notes](docs/releasing.md#the-release-notes) list breaking changes first and group all commits by type.
+
 All checks must pass before a pull request can merge.
