@@ -1,9 +1,12 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { createFixture, createRepository } from "./harness.ts";
+
+const root = join(import.meta.dirname, "..", "..");
 
 /** A repository and the notes that the script writes for a release of one of its commits. */
 function project() {
@@ -172,6 +175,34 @@ It returned \`false\` before.
 
       expect(notes(released, "0.5.0")).toBe(before);
       expect(before).toBe("## Features\n\n- work of 0.5.0");
+    });
+  },
+);
+
+describe.skipIf(process.platform === "win32")(
+  "suggesting the next version",
+  { timeout: 30_000 },
+  () => {
+    it.each([
+      ["0.5.0 for the first release", undefined, "feat: derive public keys", "v0.5.0"],
+      ["a minor bump for a breaking 0.x change", "v0.5.0", "feat!: rename keygen", "v0.6.0"],
+      ["a patch bump for a fix", "v0.5.0", "fix: keep the stack aligned", "v0.5.1"],
+      ["a major bump for a breaking change from 1.0.0", "v1.0.0", "feat!: rename keygen", "v2.0.0"],
+    ])("suggests %s", (_, released, change, suggestion) => {
+      const { checkout, commit, git } = project();
+      if (released !== undefined) {
+        git("tag", released, commit("feat: released work"));
+      }
+      commit(change);
+
+      // As docs/releasing.md tells the author of a version PR.
+      const suggested = execFileSync(
+        join(root, "node_modules", ".bin", "git-cliff"),
+        ["--config", join(root, "cliff.toml"), "--bumped-version"],
+        { cwd: checkout, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+      );
+
+      expect(suggested.trim()).toBe(suggestion);
     });
   },
 );

@@ -432,6 +432,11 @@ export function publish(fixture: Fixture, commit = RELEASE_SHA): void {
   if (staged.status !== 0) {
     throw new Error(staged.stderr);
   }
+  approve(fixture);
+}
+
+/** Lets npm serve the staged release as it does after a maintainer approved the stage. */
+export function approve(fixture: Fixture): void {
   const { answers, responses } = fixture.scenario;
   answers["view"] = { stdout: JSON.stringify(publicView(fixture)) };
   answers["pack"] = { download: fixture.tarball };

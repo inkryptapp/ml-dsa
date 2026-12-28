@@ -21,26 +21,35 @@ After the approval, the announcing workflow, [`.github/workflows/announce.yml`](
 - **Trusted publisher.** Configure one GitHub Actions trusted publisher that allows `npm stage publish` only. With npm 11.15.0 or later, the command is:
 
   ```sh
-  npm trust github ml-dsa --repo inkryptapp/ml-dsa --file release.yml --env npm-stage --allow-stage-publish
+  npm trust github ml-dsa --repo inkryptapp/ml-dsa --file release.yml --env npm-stage --allow-stage-publish --registry=https://registry.npmjs.org/
   ```
 
   Do not pass `--allow-publish`, and grant no other permission to the relationship. A new trust relationship must complete its first successful publish within 2 days, so create it just before a release and recreate it if it expires ([npm: trusted publishers](https://docs.npmjs.com/trusted-publishers)).
 
-- **First-time trust creation** is a separate maintainer action from a local npm session. `npm trust github` needs the package to exist on npm, so a new name first goes through the one-time first-release sequence of spec #21, Implementation Decision 8, which issue #41 prepares. The workflow never does either, and this procedure assumes that both are complete.
+- **First-time trust creation** is a separate maintainer action from a local npm session. `npm trust github` needs the package to exist on npm, so a new name first goes through the [first release checklist](first-release.md). The workflow never does either, and this procedure assumes that both are complete.
+
+## Choose the version
+
+[git-cliff](https://git-cliff.org) suggests the next version from the commits since the last release tag. Treat it as guidance:
+
+```sh
+pnpm exec git-cliff --config cliff.toml --bumped-version
+```
+
+- **0.x:** a breaking change requires at least a minor bump, such as 0.5.0 to 0.6.0. A new feature is a minor bump and a fix is a patch bump.
+- **1.0.0** is a maintainer's decision, and git-cliff never suggests it. It requires all of the following:
+  - A real consumer has integrated the published package.
+  - Every problem with correctness or API stability that the integration uncovered is resolved.
+  - The maintainer judges that the API is stable.
+- **From 1.0.0**, a breaking change requires a major bump.
 
 ## Prepare the evidence
 
 Collect these before the dispatch. The workflow refuses to start without them.
 
-1. **Version PR.** Merge a dedicated version PR that changes `version` in `package.json`. During 0.x, a breaking change requires a minor bump. Record the merge commit SHA. This is the reviewed release commit.
+1. **Version PR.** Merge a dedicated version PR that changes `version` in `package.json` to [the version you chose](#choose-the-version). Record the merge commit SHA. This is the reviewed release commit.
 2. **Build audit.** An `https` URL of the build audit that applies to this commit, such as a permalink to [`wasm-build.md`](wasm-build.md) at the release commit.
-3. **Real-browser evidence.** An `https` URL of the evidence record and the matrix it covers:
-
-   | Matrix           | Use when                                                                                                                                         |
-   | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-   | `full`           | First release, or a change to browser floors, required JavaScript or WebAssembly features, the WASM toolchain or build, loading, workers or CSP. |
-   | `current-stable` | The shipped JavaScript or embedded WASM bytes changed without a `full` trigger.                                                                  |
-   | `reuse`          | No `full` trigger and unchanged executable bytes and runtime requirements. The URL is the source of the reused evidence.                         |
+3. **Real-browser evidence.** An `https` URL of the evidence record and the matrix it covers. See [Real-browser evidence](#real-browser-evidence).
 
 4. **Registry state.** With your own npm session, run:
 
@@ -50,6 +59,31 @@ Collect these before the dispatch. The workflow refuses to start without them.
    ```
 
    The first command lists every pending stage with its ID, version and dist-tag. Continue only when it succeeds and shows no stage of `<version>`. The second must fail with `E404`: if it prints the version, the version is already public, and any other error leaves the state unknown. npm also refuses a version that is already staged or published ([npm stage](https://docs.npmjs.com/cli/v11/commands/npm-stage)).
+
+### Real-browser evidence
+
+Use the first matrix whose condition applies. If you cannot tell whether a change is a `full` trigger, it is one.
+
+| Matrix           | Use when                                                                                                                                                                                                                                                                      | Browsers                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `full`           | First release, or a change to the browser floors, required JavaScript or WebAssembly features, the WASM toolchain or build configuration, module loading, initialization, worker support or CSP requirements. Also after a known compatibility regression of uncertain scope. | Safari 17.4 and current Safari on both macOS and iOS, and the latest three stable desktop majors of Chrome and of Firefox |
+| `current-stable` | The shipped JavaScript or embedded WASM bytes changed.                                                                                                                                                                                                                        | Current stable Safari on macOS and iOS, and current stable desktop Chrome and Firefox                                     |
+| `reuse`          | The executable bytes and the runtime requirements are unchanged. A new browser version alone does not need a new run.                                                                                                                                                         | None                                                                                                                      |
+
+**For `full` and `current-stable`**, test the tarball that the CI run of the release commit on `main` packed. The release run packs the commit again, and [the pack is reproducible](release-evidence/2026-12-28-rehearsal/README.md#is-the-pack-reproducible):
+
+```sh
+run=$(gh run list --repo inkryptapp/ml-dsa --workflow ci.yml --branch main --event push \
+  --commit <release commit SHA> --status success --json databaseId --jq '.[0].databaseId')
+gh run download "$run" --repo inkryptapp/ml-dsa --name release-tarball --dir candidate
+shasum -a 256 candidate/ml-dsa-<version>.tgz
+```
+
+Run [the procedure](browser-testing.md#real-browsers) on that file in each browser. Write a record like that of [the rehearsal](release-evidence/2026-12-28-rehearsal/README.md#real-browsers) in `docs/release-evidence/<version>/`, with the JSON files, the reason for the matrix and the source of the browser versions. List every required browser. One that did not run or did not pass stays visible as pending and blocks the release.
+
+**For `reuse`**, `dist/index.js` must be byte-identical in the new tarball and in the tarball that the browsers tested. The URL names the record of the runs themselves, not a release that reused them.
+
+Push the record on a branch, and give the URL of the file at that commit. Merge the branch only after the version is public. Until then the release commit must stay the head of `main`, because a failed or uncertain submission needs a fresh dispatch at that commit. The one exception is a fix that a [retry](#retry) needs.
 
 ## Dispatch the release
 
@@ -110,7 +144,13 @@ Approve only after every check in this section passes. Missing or inconsistent e
 
 2. Open the run page and confirm that every job passed and that the run SHA is the reviewed release commit. Compare the package, version, commit and workflow that the script prints with the run.
 3. Confirm that GitHub private vulnerability reporting is turned on and verified, and that the reporting route in [`SECURITY.md`](../SECURITY.md) is correct. Follow [For maintainers: turn on private reporting](../SECURITY.md#for-maintainers-turn-on-private-reporting) and record its date and result with the release evidence. This applies to every approval, including the first release.
-4. Open the build audit and real-browser evidence URLs from the record. Confirm that they cover this commit or, for `reuse`, that the reuse rule applies.
+4. Open the build audit and real-browser evidence URLs from the record. Confirm that they cover this commit or, for `reuse`, that the reuse rule applies. For `full` and `current-stable`, this must print `true`: every browser run tested the tarball of the release run. If it prints `false` or an error, the evidence does not cover this stage. Reject the stage unless you only gave a wrong path.
+
+   ```sh
+   jq -s '.[-1].tarball.sha256 as $sha256 | length > 1 and all(.[:-1][]; .package.sha256 == $sha256)' \
+     <evidence directory>/*.json release-<run-id>/release-record.json
+   ```
+
 5. Open the provenance transparency log entry that the script prints. Confirm that its signing certificate names repository `inkryptapp/ml-dsa`, workflow `.github/workflows/release.yml` on `refs/heads/main`, the reviewed commit and the run ID. The entry holds only a hash of the signed provenance statement, so it does not show the package or its digest. The [announcing workflow](#verify-the-publication-and-announce-it) checks both after the approval, in the attestation that npm publishes.
 6. Approve that stage ID, and only that one, with npm 2FA:
 
@@ -183,6 +223,16 @@ The job stops in these cases, which need a maintainer:
 
 ## Stop rules
 
+When something in this table happens, approve and submit nothing until you know the cause. Changing the package name, using an npm token and relaxing the approval are never fallbacks: each needs a new maintainer decision.
+
+| Problem                                                                                                           | What to do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| You are not signed in to npm, or the account lacks 2FA, ownership or permission.                                  | Stop. Sign in, fix the account or ask an owner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| The trust relationship expired or has a wrong value.                                                              | It [cannot be edited](https://docs.npmjs.com/trusted-publishers#trusted-publisher-configuration-expiry). Take its ID from `npm trust list ml-dsa --registry=https://registry.npmjs.org/`, run `npm trust revoke ml-dsa --id=<trust ID> --registry=https://registry.npmjs.org/` and create it again as in [Requirements](#requirements). If a run already failed, follow [Retry](#retry).                                                                                                                                         |
+| A stage is pending that you cannot match to its source, or its version, tag or SHA-256 is not that of its source. | Approve nothing. Find out who submitted it, then reject it by its ID.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `npm stage approve` fails or its result is unclear.                                                               | Do not repeat it yet. Run both **Registry state** commands in [Prepare the evidence](#prepare-the-evidence). If the version is public, continue with [Verify the publication and announce it](#verify-the-publication-and-announce-it). Approve again only if the same stage is still pending and the version is not public. If the stage is gone and the version is not public, submit nothing: npm may still be processing the approval. Repeat both commands later, and ask every maintainer whether they rejected the stage. |
+| The announcing workflow stops.                                                                                    | Follow [the first word of its error](#verify-the-publication-and-announce-it). Push the tag yourself only in the case that [Retry the announcement](#retry-the-announcement) describes, after the `verify` job passed.                                                                                                                                                                                                                                                                                                           |
+
 The release workflow stops before submission, and submits nothing, when:
 
 - the run is not a dispatch of `inkryptapp/ml-dsa/.github/workflows/release.yml` on `main`, or the run SHA is not `release-sha`;
@@ -214,5 +264,4 @@ The release workflow never retries a submission and has no fallback.
 2. If a stage of the version exists, reject it by its ID with npm 2FA. Never approve a stage from a run whose outcome is not `staged`.
 3. If the version is already public, never publish it again. If its run recorded the outcome `staged`, continue with [Verify the publication and announce it](#verify-the-publication-and-announce-it). Otherwise investigate, because the announcing workflow refuses any other outcome.
 4. Resolve the cause. Then dispatch a fresh run. A re-run of the same run cannot submit. Every replacement tarball needs a fresh run with all release checks and evidence.
-
-Stop and ask for a new maintainer decision before you change the package name, use an npm token or relax the approval.
+5. If the fix must land on `main`, merge only that fix, through a reviewed pull request. The new head of `main` becomes the release commit. Wait for its CI run and compare the SHA-256 of [its tarball](#real-browser-evidence) with the one that the browsers tested. If it differs, repeat the browser runs. Check that the build audit still applies, then dispatch with the new SHA.

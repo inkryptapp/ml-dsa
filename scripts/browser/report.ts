@@ -104,6 +104,9 @@ export function unexpectedRequests(requests: readonly string[]): string[] {
     "/report",
     // Some browsers ask for an icon although the page has one.
     "/favicon.ico",
+    // Safari also asks for its touch icons.
+    "/apple-touch-icon.png",
+    "/apple-touch-icon-precomposed.png",
   ]);
   return requests.filter((path) => !expected.has(path));
 }

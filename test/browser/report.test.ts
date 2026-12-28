@@ -194,6 +194,13 @@ test("rejects missing outcomes, missing contexts and insecure contexts", () => {
   ]);
 });
 
+test("accepts the icons that browsers request on their own", () => {
+  // Safari 27.2 asks for both touch icons when it opens a page.
+  const icons = ["/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"];
+
+  expect(unexpectedRequests(icons)).toEqual([]);
+});
+
 test("lists requests beyond the procedure's files, such as a separate WebAssembly fetch", () => {
   expect(unexpectedRequests(["/", "/page.ts", "/ml-dsa.js", "/ml-dsa.wasm", "/report"])).toEqual([
     "/ml-dsa.wasm",

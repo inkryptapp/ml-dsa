@@ -1,0 +1,1387 @@
+{
+  "schema": 1,
+  "startedAt": "2026-12-28T12:25:44.136Z",
+  "finishedAt": "2026-12-28T12:25:51.832Z",
+  "browser": {
+    "label": "Firefox 162.0.2",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
+  },
+  "host": {
+    "os": "macOS 27.2.1 (26B131)"
+  },
+  "package": {
+    "tarball": "ml-dsa-0.5.0.tgz",
+    "sha256": "81c4f84ff6d36ae671859fe6c53af4ab0ac9507b42fc1aca8664481957ab95b2"
+  },
+  "wasmBytes": [79912],
+  "problems": [],
+  "pages": [
+    {
+      "page": "permitting",
+      "workers": "blocking",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0",
+      "contexts": [
+        {
+          "context": "main thread",
+          "policy": "permitting",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "expected"
+            }
+          ],
+          "violations": []
+        },
+        {
+          "context": "dedicated worker",
+          "policy": "blocking",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            }
+          ],
+          "violations": [
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval"
+          ]
+        },
+        {
+          "context": "shared worker",
+          "policy": "blocking",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            }
+          ],
+          "violations": [
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval"
+          ]
+        },
+        {
+          "context": "service worker",
+          "policy": "blocking",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            }
+          ],
+          "violations": [
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval"
+          ]
+        }
+      ]
+    },
+    {
+      "page": "blocking",
+      "workers": "permitting",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0",
+      "contexts": [
+        {
+          "context": "main thread",
+          "policy": "blocking",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "call to WebAssembly.Module() blocked by CSP",
+              "compilation": true
+            }
+          ],
+          "violations": [
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval",
+            "script-src wasm-eval"
+          ]
+        },
+        {
+          "context": "dedicated worker",
+          "policy": "permitting",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "expected"
+            }
+          ],
+          "violations": []
+        },
+        {
+          "context": "shared worker",
+          "policy": "permitting",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "expected"
+            }
+          ],
+          "violations": []
+        },
+        {
+          "context": "service worker",
+          "policy": "permitting",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "expected"
+            }
+          ],
+          "violations": []
+        }
+      ]
+    }
+  ],
+  "requests": [
+    "/",
+    "/page.ts",
+    "/serve.ts",
+    "/violations.ts",
+    "/main.js",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/model.ts",
+    "/control.js",
+    "/control.js",
+    "/control.js",
+    "/serve.ts",
+    "/serve.ts",
+    "/worker.js",
+    "/worker.js",
+    "/violations.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/serve.ts",
+    "/violations.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/serve.ts",
+    "/probe.ts",
+    "/model.ts",
+    "/model.ts",
+    "/serve.ts",
+    "/worker.js",
+    "/violations.ts",
+    "/probe.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/serve.ts",
+    "/model.ts",
+    "/report",
+    "/",
+    "/page.ts",
+    "/serve.ts",
+    "/violations.ts",
+    "/main.js",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/model.ts",
+    "/control.js",
+    "/control.js",
+    "/control.js",
+    "/serve.ts",
+    "/serve.ts",
+    "/worker.js",
+    "/worker.js",
+    "/violations.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/serve.ts",
+    "/violations.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/serve.ts",
+    "/model.ts",
+    "/model.ts",
+    "/serve.ts",
+    "/worker.js",
+    "/violations.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/serve.ts",
+    "/model.ts",
+    "/report"
+  ],
+  "stopped": null
+}

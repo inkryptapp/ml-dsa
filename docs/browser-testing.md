@@ -51,7 +51,7 @@ Before a worker imports the package, the page starts a control worker of the sam
 
 On the main thread, a module that does not load or throws is an import failure. Firefox sends no error event for a dedicated or shared worker whose module does not link, and WebKit sends none for a shared worker whose module throws. The page reports those import failures after 10 seconds. None of these failures counts as passing evidence for either policy.
 
-The server records every request. A request for any file other than the pages, the scripts of the procedure and `/ml-dsa.js` fails the run. The server cannot see a request to another origin, so `connect-src 'self'` blocks those. Each context records its Content Security Policy violations from before the package loads. A worker stops 100 ms after its checks, when it replies. The main thread keeps recording until the page posts its report. Every violation fails the run, with one exception: under the blocking policy, Chromium and Firefox report each refused compilation as `script-src wasm-eval`. Together this shows that the package fetches no separate WebAssembly file from any origin. All three Playwright engines report a fetch from another origin in every context.
+The server records every request. A request for any file other than the pages, the scripts of the procedure, `/ml-dsa.js` and the icons that browsers request on their own fails the run. The server cannot see a request to another origin, so `connect-src 'self'` blocks those. Each context records its Content Security Policy violations from before the package loads. A worker stops 100 ms after its checks, when it replies. The main thread keeps recording until the page posts its report. Every violation fails the run, with one exception: under the blocking policy, Chromium and Firefox report each refused compilation as `script-src wasm-eval`. Together this shows that the package fetches no separate WebAssembly file from any origin. All three Playwright engines report a fetch from another origin in every context.
 
 Playwright WebKit reports fewer violations. It reports none for a refused compilation, in any context. Its main thread reports `script-src eval` for `eval`, but its workers do not. The WebKit and Safari worker rows are therefore weaker evidence about `eval` than the other rows. A refused compilation still has to throw the `WebAssembly.CompileError`, which every engine checks.
 
@@ -82,11 +82,11 @@ The engine tests print one line for each context and policy, with the engine and
 
 ## Real browsers
 
-Playwright WebKit is not Safari, and the Playwright builds of Chromium and Firefox are not the released browsers. Before a release, run the procedure in the browsers that the release requires. [Issue #21](https://github.com/inkryptapp/ml-dsa/issues/21), Testing Decision 6, decides the matrix. The full matrix is Safari 17.4 and the current Safari on macOS and iOS, and the latest three stable desktop majors of Chrome and of Firefox.
+Playwright WebKit is not Safari, and the Playwright builds of Chromium and Firefox are not the released browsers. Before a release, run the procedure in the browsers that the release requires. [Releasing](releasing.md#real-browser-evidence) says which browsers a release requires, which tarball to test and where the evidence goes. The [rehearsal record](release-evidence/2026-12-28-rehearsal/README.md#real-browsers) names the sources for the current versions.
 
 You need macOS, the development setup from [CONTRIBUTING.md](../CONTRIBUTING.md) and the browsers to test.
 
-1. Get the tarball to test. For a release, use the exact release tarball. Without `--tarball`, the command builds and packs the working tree, and records the Git revision and whether the tree was clean.
+1. Get the tarball to test. For a release, use [the tarball of the release commit](releasing.md#real-browser-evidence). Without `--tarball`, the command builds and packs the working tree, and records the Git revision and whether the tree was clean.
 2. Run each desktop browser. Pass the path of its application:
 
    ```sh
@@ -113,7 +113,7 @@ You need macOS, the development setup from [CONTRIBUTING.md](../CONTRIBUTING.md)
 
 Each command takes a few seconds once the browser is open. It prints the same lines as the automated tests and writes `.tmp/browser/<UTC start time>-<label>.json`, for example `2026-12-17T19-44-38Z-safari-26-2.json`. It never overwrites a file. If the run stops waiting, for example because a page never reported, the file still holds the reports that arrived, the contexts that were not reported and the reason that the run stopped. Use `--out <directory>` to write elsewhere. It exits with status 1 if any check failed.
 
-With an application path, the command accepts only Google Chrome, Chrome for Testing, Firefox and Safari, and labels the evidence with the name and version from the application bundle. Playwright's builds are refused. With `--serve`, the label and user agent are the only record of the browser, so check that they name the browser that you tested. Keep the JSON files with the release record. Each file holds:
+With an application path, the command accepts only Google Chrome, Chrome for Testing, Firefox and Safari, and labels the evidence with the name and version from the application bundle. Playwright's builds are refused. With `--serve`, the label and user agent are the only record of the browser, so check that they name the browser that you tested. Keep the JSON files in `docs/release-evidence/<version>/`, as [Releasing](releasing.md#real-browser-evidence) describes. Each file holds:
 
 - the label, such as `Safari 26.2`, and the user agent of the browser
 - the macOS version and build of the host
