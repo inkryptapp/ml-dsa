@@ -1,0 +1,1329 @@
+{
+  "schema": 1,
+  "startedAt": "2026-12-28T12:25:52.039Z",
+  "finishedAt": "2026-12-28T12:25:54.672Z",
+  "browser": {
+    "label": "Safari 27.2",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"
+  },
+  "host": {
+    "os": "macOS 27.2.1 (26B131)"
+  },
+  "package": {
+    "tarball": "ml-dsa-0.5.0.tgz",
+    "sha256": "81c4f84ff6d36ae671859fe6c53af4ab0ac9507b42fc1aca8664481957ab95b2"
+  },
+  "wasmBytes": [79912],
+  "problems": [
+    "unexpected request for /apple-touch-icon-precomposed.png",
+    "unexpected request for /apple-touch-icon.png"
+  ],
+  "pages": [
+    {
+      "page": "permitting",
+      "workers": "blocking",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "contexts": [
+        {
+          "context": "main thread",
+          "policy": "permitting",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "expected"
+            }
+          ],
+          "violations": []
+        },
+        {
+          "context": "dedicated worker",
+          "policy": "blocking",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            }
+          ],
+          "violations": []
+        },
+        {
+          "context": "shared worker",
+          "policy": "blocking",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            }
+          ],
+          "violations": []
+        },
+        {
+          "context": "service worker",
+          "policy": "blocking",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            }
+          ],
+          "violations": []
+        }
+      ]
+    },
+    {
+      "page": "blocking",
+      "workers": "permitting",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15",
+      "contexts": [
+        {
+          "context": "main thread",
+          "policy": "blocking",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "threw",
+              "name": "CompileError",
+              "message": "Refused to create a WebAssembly object because 'unsafe-eval' or 'wasm-unsafe-eval' is not an allowed source of script in the following Content Security Policy directive: \"script-src 'self'\".\n (evaluating 'new target(...args)')",
+              "compilation": true
+            }
+          ],
+          "violations": []
+        },
+        {
+          "context": "dedicated worker",
+          "policy": "permitting",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "expected"
+            }
+          ],
+          "violations": []
+        },
+        {
+          "context": "shared worker",
+          "policy": "permitting",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "expected"
+            }
+          ],
+          "violations": []
+        },
+        {
+          "context": "service worker",
+          "policy": "permitting",
+          "secure": true,
+          "wasmBytes": 79912,
+          "outcomes": [
+            {
+              "set": "ML-DSA-44",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-44",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-65",
+              "operation": "changed context",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "lengths",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short seed",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "short signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "keygen",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "sign",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "verify",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "invalid signature",
+              "result": "expected"
+            },
+            {
+              "set": "ML-DSA-87",
+              "operation": "changed context",
+              "result": "expected"
+            }
+          ],
+          "violations": []
+        }
+      ]
+    }
+  ],
+  "requests": [
+    "/",
+    "/page.ts",
+    "/serve.ts",
+    "/violations.ts",
+    "/main.js",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/model.ts",
+    "/apple-touch-icon-precomposed.png",
+    "/apple-touch-icon.png",
+    "/favicon.ico",
+    "/control.js",
+    "/control.js",
+    "/control.js",
+    "/serve.ts",
+    "/serve.ts",
+    "/worker.js",
+    "/worker.js",
+    "/serve.ts",
+    "/violations.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/probe.ts",
+    "/serve.ts",
+    "/violations.ts",
+    "/serve.ts",
+    "/worker.js",
+    "/model.ts",
+    "/model.ts",
+    "/violations.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/serve.ts",
+    "/model.ts",
+    "/report",
+    "/",
+    "/page.ts",
+    "/serve.ts",
+    "/violations.ts",
+    "/main.js",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/model.ts",
+    "/control.js",
+    "/control.js",
+    "/control.js",
+    "/serve.ts",
+    "/serve.ts",
+    "/serve.ts",
+    "/worker.js",
+    "/worker.js",
+    "/worker.js",
+    "/violations.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/serve.ts",
+    "/violations.ts",
+    "/violations.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/serve.ts",
+    "/ml-dsa.js",
+    "/answers.js",
+    "/probe.ts",
+    "/serve.ts",
+    "/model.ts",
+    "/model.ts",
+    "/model.ts",
+    "/report"
+  ],
+  "stopped": null
+}
