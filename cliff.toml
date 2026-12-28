@@ -57,3 +57,9 @@ commit_parsers = [
   { message = ".*", group = "<!-- 11 -->Other" },
 ]
 sort_commits = "oldest"
+
+# `git-cliff --bumped-version` suggests the next version for a version PR.
+[bump]
+# During 0.x, a breaking change is a minor bump. 1.0.0 is a maintainer's decision.
+breaking_always_bump_major = false
+initial_tag = "v0.5.0"
