@@ -176,7 +176,13 @@ It returned \`false\` before.
       expect(notes(released, "0.5.0")).toBe(before);
       expect(before).toBe("## Features\n\n- work of 0.5.0");
     });
+  },
+);
 
+describe.skipIf(process.platform === "win32")(
+  "suggesting the next version",
+  { timeout: 30_000 },
+  () => {
     it.each([
       ["0.5.0 for the first release", undefined, "feat: derive public keys", "v0.5.0"],
       ["a minor bump for a breaking 0.x change", "v0.5.0", "feat!: rename keygen", "v0.6.0"],
