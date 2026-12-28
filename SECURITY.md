@@ -4,8 +4,6 @@ This policy covers the `ml-dsa` package: its TypeScript code, its build of [mlds
 
 ## Report a vulnerability
 
-**Private reporting is not turned on yet.** Until it is, the link below does not open a form. Open a [public issue](https://github.com/inkryptapp/ml-dsa/issues/new) that asks the maintainers for a private contact, and leave out every detail of the problem.
-
 Report the problem in private through GitHub:
 
 1. Open [a new private report](https://github.com/inkryptapp/ml-dsa/security/advisories/new). You need a GitHub account.
@@ -102,7 +100,6 @@ Do this before anything is published on npm, including a release candidate. You 
 6. With a maintainer account, confirm that you got a notification and can open the report. Every maintainer who handles reports must do this check.
 7. While signed out, confirm that the report is not visible.
 8. Close the test report.
-9. Delete the paragraph in this file that says private reporting is not turned on yet.
-10. Record the date and the result of these checks with the release evidence.
+9. Record the date and the result of these checks with the release evidence.
 
 GitHub documents [the setting](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository) and [the reporter's view](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability).
