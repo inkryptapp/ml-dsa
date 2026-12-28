@@ -81,7 +81,7 @@ shasum -a 256 candidate/ml-dsa-<version>.tgz
 
 The package supports Safari 17.4 and later, but a release does not need a run in Safari 17.4. The maintainer decided this on 2026-12-28, in place of the matrix in [issue #21](https://github.com/inkryptapp/ml-dsa/issues/21). The record of each release says that Safari 17.4 was not tested.
 
-Run [the procedure](browser-testing.md#real-browsers) on that file in each browser. For iOS, dispatch the workflow that runs it in the Simulator, and download its evidence:
+Run [the procedure](browser-testing.md#real-browsers) on that file in each browser. For iOS, dispatch the workflow that runs it in the Simulator. When that run has succeeded, download its evidence:
 
 ```sh
 gh workflow run ios-safari.yml --repo inkryptapp/ml-dsa --ref main -f run-id="$run" -f ios=<current iOS version>

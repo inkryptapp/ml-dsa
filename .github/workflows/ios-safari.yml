@@ -53,6 +53,24 @@ jobs:
             '[.devices | to_entries[] | select(.key | endswith("iOS-" + ($ios | gsub("[.]"; "-")))) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           xcrun simctl bootstatus "$device" -b
 
+          # The first start of Safari on a new device can take longer than the procedure waits
+          # between two requests. This page asks for /ready once Safari runs scripts.
+          node -e '
+            const server = require("node:http").createServer((request, response) => {
+              response.setHeader("content-type", "text/html");
+              response.end("<script>fetch(\"/ready\")</script>");
+              if (request.url === "/ready") {
+                console.log("Safari runs scripts");
+                response.on("close", () => process.exit());
+              }
+            });
+            server.listen(8321, "127.0.0.1");
+          ' &
+          ready=$!
+          sleep 1
+          xcrun simctl openurl "$device" http://127.0.0.1:8321/
+          wait "$ready"
+
           # A pull request has no candidate, so the command packs the checkout.
           log="$RUNNER_TEMP/procedure.log"
           node scripts/browser/main.ts --serve "Safari on iOS $IOS Simulator" --out "$RUNNER_TEMP/evidence" \
