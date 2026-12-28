@@ -64,11 +64,11 @@ Collect these before the dispatch. The workflow refuses to start without them.
 
 Use the first matrix whose condition applies. If you cannot tell whether a change is a `full` trigger, it is one.
 
-| Matrix           | Use when                                                                                                                                                                                                                                                                      | Browsers                                                                                                                  |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `full`           | First release, or a change to the browser floors, required JavaScript or WebAssembly features, the WASM toolchain or build configuration, module loading, initialization, worker support or CSP requirements. Also after a known compatibility regression of uncertain scope. | Safari 17.4 and current Safari on both macOS and iOS, and the latest three stable desktop majors of Chrome and of Firefox |
-| `current-stable` | The shipped JavaScript or embedded WASM bytes changed.                                                                                                                                                                                                                        | Current stable Safari on macOS and iOS, and current stable desktop Chrome and Firefox                                     |
-| `reuse`          | The executable bytes and the runtime requirements are unchanged. A new browser version alone does not need a new run.                                                                                                                                                         | None                                                                                                                      |
+| Matrix           | Use when                                                                                                                                                                                                                                                                      | Browsers                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `full`           | First release, or a change to the browser floors, required JavaScript or WebAssembly features, the WASM toolchain or build configuration, module loading, initialization, worker support or CSP requirements. Also after a known compatibility regression of uncertain scope. | Current stable Safari on macOS and iOS, and the latest three stable desktop majors of Chrome and of Firefox |
+| `current-stable` | The shipped JavaScript or embedded WASM bytes changed.                                                                                                                                                                                                                        | Current stable Safari on macOS and iOS, and current stable desktop Chrome and Firefox                       |
+| `reuse`          | The executable bytes and the runtime requirements are unchanged. A new browser version alone does not need a new run.                                                                                                                                                         | None                                                                                                        |
 
 **For `full` and `current-stable`**, test the tarball that the CI run of the release commit on `main` packed. The release run packs the commit again, and [the pack is reproducible](release-evidence/2026-12-28-rehearsal/README.md#is-the-pack-reproducible):
 
@@ -79,7 +79,16 @@ gh run download "$run" --repo inkryptapp/ml-dsa --name release-tarball --dir can
 shasum -a 256 candidate/ml-dsa-<version>.tgz
 ```
 
-Run [the procedure](browser-testing.md#real-browsers) on that file in each browser. Write a record like that of [the rehearsal](release-evidence/2026-12-28-rehearsal/README.md#real-browsers) in `docs/release-evidence/<version>/`, with the JSON files, the reason for the matrix and the source of the browser versions. List every required browser. One that did not run or did not pass stays visible as pending and blocks the release.
+The package supports Safari 17.4 and later, but a release does not need a run in Safari 17.4. The maintainer decided this on 2026-12-28, in place of the matrix in [issue #21](https://github.com/inkryptapp/ml-dsa/issues/21). The record of each release says that Safari 17.4 was not tested.
+
+Run [the procedure](browser-testing.md#real-browsers) on that file in each browser. For iOS, dispatch the workflow that runs it in the Simulator, and download its evidence:
+
+```sh
+gh workflow run ios-safari.yml --repo inkryptapp/ml-dsa --ref main -f run-id="$run" -f ios=<current iOS version>
+gh run download <run ID of that workflow> --repo inkryptapp/ml-dsa --name ios-safari-evidence --dir docs/release-evidence/<version>
+```
+
+Write a record like that of [the rehearsal](release-evidence/2026-12-28-rehearsal/README.md#real-browsers) in `docs/release-evidence/<version>/`, with the JSON files, the reason for the matrix and the source of the browser versions. List every required browser. One that did not run or did not pass stays visible as pending and blocks the release.
 
 **For `reuse`**, `dist/index.js` must be byte-identical in the new tarball and in the tarball that the browsers tested. The URL names the record of the runs themselves, not a release that reused them.
 

@@ -56,6 +56,8 @@ Every pull request and push to `main` runs these workflows:
 | `.github/workflows/ci.yml`       | The shared checks, then the job `Required checks`, which judges their results. |
 | `.github/workflows/pr-title.yml` | `pnpm run check:pr-title` on the pull request title (pull requests only).      |
 
+A pull request that changes `scripts/browser/` also runs `.github/workflows/ios-safari.yml`, which tests it in Safari in the iOS Simulator. This is not a required check.
+
 `.github/workflows/checks.yml` holds the shared checks. The [release workflow](docs/releasing.md) runs the same file, so a release passes exactly what a pull request passes. It packs the package once, and every check of the package uses that tarball.
 
 | Job       | What it runs                                                                                                                                                                                                  |

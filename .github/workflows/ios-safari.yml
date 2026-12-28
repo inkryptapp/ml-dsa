@@ -1,0 +1,75 @@
+name: iOS Safari
+
+# Runs the real-browser procedure in Safari of an iOS Simulator and keeps its evidence.
+# docs/releasing.md says when a release needs it. A pull request that changes this workflow or the
+# procedure runs it on its own build, which is no release evidence.
+on:
+  workflow_dispatch:
+    inputs:
+      run-id:
+        description: ID of the CI run on main that packed the tarball to test
+        required: true
+        type: string
+      ios:
+        description: iOS version, as an installed Simulator runtime of the xcode-27 runner
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/ios-safari.yml
+      - scripts/browser/**
+
+permissions: {}
+
+jobs:
+  safari:
+    name: Safari in the iOS Simulator
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-tarball
+          run-id: ${{ inputs.run-id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Run the procedure
+        env:
+          IOS: ${{ inputs.ios || '27.2' }}
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -er --arg ios "$IOS" \
+            '[.devices | to_entries[] | select(.key | endswith("iOS-" + ($ios | gsub("[.]"; "-")))) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$device" -b
+
+          # A pull request has no candidate, so the command packs the checkout.
+          log="$RUNNER_TEMP/procedure.log"
+          node scripts/browser/main.ts --serve "Safari on iOS $IOS Simulator" --out "$RUNNER_TEMP/evidence" \
+            $(find "$RUNNER_TEMP/candidate" -name '*.tgz' -exec echo --tarball {} \; 2>/dev/null) > "$log" 2>&1 &
+          procedure=$!
+          until url=$(grep -Eo 'http://[^ ]+' "$log"); do
+            kill -0 "$procedure" || { cat "$log"; exit 1; }
+            sleep 1
+          done
+          xcrun simctl openurl "$device" "$url"
+          status=0
+          wait "$procedure" || status=$?
+          cat "$log"
+          exit "$status"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-safari-evidence
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
