@@ -1,4 +1,4 @@
-// Release identity, dispatch and tooling rules shared by the release workflow and the
+// Release identity, dispatch and tooling rules shared by the release workflows and the
 // maintainer's scripts. checks.ts holds the rules for the evidence of the checks.
 // docs/releasing.md describes the procedure they enforce.
 import { spawnSync } from "node:child_process";
@@ -13,7 +13,7 @@ export const PACKAGE = "ml-dsa";
 export const REPOSITORY = "inkryptapp/ml-dsa";
 export const WORKFLOW = `${REPOSITORY}/.github/workflows/release.yml@refs/heads/main`;
 export const DIST_TAG = "latest";
-/** The maintainer's scripts read stages and versions here, whatever the npm configuration says. */
+/** The scripts read stages and published versions here, whatever the npm configuration says. */
 export const PUBLIC_REGISTRY = "https://registry.npmjs.org/";
 export const NODE_MINIMUM = "22.14.0";
 export const NPM_MINIMUM = "11.15.0";
@@ -88,6 +88,28 @@ export function parseJson(text: string): unknown {
   }
 }
 
+/** A version under the `latest` tag: x.y.z without a prerelease or build suffix. */
+export const RELEASE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+/** Reads a release record. Requires it to come from run `runId` and to say that the run staged. */
+export function readStagedRecord(path: string, runId: string): unknown {
+  const record = parseJson(readFileSync(path, "utf8"));
+  const recordedRun = get(record, "run", "id");
+  if (recordedRun !== runId) {
+    throw new Stop([`The record belongs to run ${String(recordedRun)}, not ${runId}`]);
+  }
+  const outcome = get(record, "stage", "outcome");
+  if (outcome !== "staged") {
+    throw new Stop([
+      `The run's submission outcome is ${String(outcome)}: ${String(get(record, "stage", "detail"))}`,
+      "Do not approve or announce a stage from this run. Reject any stage it left by ID with npm " +
+        "2FA, then dispatch a fresh run. If the version is already public, investigate instead and " +
+        "never publish it again.",
+    ]);
+  }
+  return record;
+}
+
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface Dispatch {
@@ -140,7 +162,7 @@ export function confirmDispatch(env: Env): Dispatch {
     `The run SHA ${env["GITHUB_SHA"]} is not the reviewed release commit ${env["RELEASE_SHA"]}`,
   );
   expect(
-    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(env["RELEASE_VERSION"] ?? ""),
+    RELEASE_VERSION.test(env["RELEASE_VERSION"] ?? ""),
     `The version must be a release version x.y.z for the ${DIST_TAG} tag, not ${env["RELEASE_VERSION"]}`,
   );
   expect(
@@ -178,14 +200,18 @@ export function confirmDispatch(env: Env): Dispatch {
   };
 }
 
-export interface NpmResult {
+export interface CommandResult {
   status: number | null;
   stdout: string;
   stderr: string;
 }
 
-export function npm(args: string[], options: { cwd?: string; env?: Env } = {}): NpmResult {
-  const result = spawnSync("npm", args, {
+export function run(
+  command: "npm" | "gh" | "git",
+  args: string[],
+  options: { cwd?: string; env?: Env } = {},
+): CommandResult {
+  const result = spawnSync(command, args, {
     cwd: options.cwd,
     env: options.env ?? process.env,
     encoding: "utf8",
@@ -195,6 +221,9 @@ export function npm(args: string[], options: { cwd?: string; env?: Env } = {}): 
   }
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
+
+export const npm = (args: string[], options?: { cwd?: string; env?: Env }): CommandResult =>
+  run("npm", args, options);
 
 /**
  * Checks the Node.js runtime and the npm CLI on PATH against the release minimums and against the
@@ -237,9 +266,9 @@ export function checkTooling(env: Env): { node: string; npm: string } {
 }
 
 /** Runs a script's main function and turns a Stop into a readable failure. */
-export async function main(run: () => void | Promise<void>): Promise<void> {
+export async function main(script: () => void | Promise<void>): Promise<void> {
   try {
-    await run();
+    await script();
   } catch (error) {
     if (error instanceof Stop) {
       const annotation = process.env["GITHUB_ACTIONS"] === "true" ? "::error::" : "";

@@ -1,5 +1,6 @@
-// Runs the release scripts as the workflow and the maintainer do, against a fake `npm` that
-// records every call and answers from a scenario file. Nothing here reaches a registry.
+// Runs the release scripts as the workflows and the maintainer do, against a fake `npm`, `gh` and
+// `fetch` that answer from a scenario file. The fakes record every command. Git is real, with a
+// local bare repository as the remote. Nothing here reaches a registry or GitHub.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -14,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { onTestFinished } from "vitest";
 
@@ -54,12 +56,12 @@ export const TESTS = {
 };
 export const TLOG = "https://search.sigstore.dev/?logIndex=123456789";
 
-/** What the fake `npm` answers for one command, keyed by its first words such as `stage publish`. */
+/** What the fake `npm` or `gh` answers for one command, keyed by its first words. */
 export interface Answer {
   status?: number;
   stdout?: string;
   stderr?: string;
-  /** For `stage download`: the file to copy into the working directory. */
+  /** For `stage download` and `pack`: the file to copy into the working directory. */
   download?: string;
 }
 
@@ -71,6 +73,8 @@ export interface Scenario {
   /** Version in the file name `stage download` writes. */
   downloadVersion?: string;
   answers: Record<string, Answer>;
+  /** Response to each URL that a script fetches. A URL that is not listed fails like a network. */
+  responses: Record<string, { status: number; body: string }>;
 }
 
 export interface Call {
@@ -103,7 +107,7 @@ const FAKE_NPM = `#!/usr/bin/env node
 const { createHash } = require("node:crypto");
 const { appendFileSync, copyFileSync, readFileSync } = require("node:fs");
 const { basename, join } = require("node:path");
-const scenario = JSON.parse(readFileSync(process.env.FAKE_NPM_SCENARIO, "utf8"));
+const scenario = JSON.parse(readFileSync(process.env.FAKE_SCENARIO, "utf8"));
 const args = process.argv.slice(2);
 const { npm_config_userconfig: userconfig, npm_config_globalconfig: globalconfig } = process.env;
 appendFileSync(process.env.FAKE_NPM_LOG, JSON.stringify({
@@ -142,7 +146,11 @@ if (key === "stage publish" && stdout.includes("@INTEGRITY@")) {
     "sha512-" + createHash("sha512").update(bytes).digest("base64");
   stdout = stdout.replace("@INTEGRITY@", integrity);
 }
-if (answer.download) {
+if (answer.download && key === "pack") {
+  const name = basename(answer.download);
+  copyFileSync(answer.download, join(process.cwd(), name));
+  stdout = JSON.stringify([{ filename: name }]);
+} else if (answer.download) {
   const name = "ml-dsa-" + scenario.downloadVersion + "-" + args[2] + ".tgz";
   copyFileSync(answer.download, join(process.cwd(), name));
   // Like npm, print the file name only when json output is off.
@@ -157,6 +165,30 @@ process.stderr.write(silent ? "" : answer.stderr ?? "");
 process.exit(answer.status ?? 0);
 `;
 
+const FAKE_GH = `#!/usr/bin/env node
+const { appendFileSync, readFileSync } = require("node:fs");
+const { answers } = JSON.parse(readFileSync(process.env.FAKE_SCENARIO, "utf8"));
+const args = process.argv.slice(2);
+appendFileSync(process.env.FAKE_GH_LOG, JSON.stringify(args) + "\\n");
+const key = args.slice(0, 2).join(" ");
+const answer = answers[key] ?? { status: 1, stderr: "fake gh: no answer for " + key + "\\n" };
+process.stdout.write(answer.stdout ?? "");
+process.stderr.write(answer.stderr ?? "");
+process.exit(answer.status ?? 0);
+`;
+
+/** Replaces `fetch` in every Node.js process of the fixture, which loads this with `--import`. */
+const FAKE_FETCH = `import { readFileSync } from "node:fs";
+globalThis.fetch = async (url) => {
+  const { responses } = JSON.parse(readFileSync(process.env.FAKE_SCENARIO, "utf8"));
+  const response = responses[url];
+  if (response === undefined) {
+    throw new TypeError("fetch failed");
+  }
+  return new Response(response.body, { status: response.status });
+};
+`;
+
 export interface Fixture {
   dir: string;
   tarball: string;
@@ -165,10 +197,17 @@ export interface Fixture {
   record: string;
   env: Record<string, string>;
   scenario: Scenario;
-  /** Writes the scenario the fake `npm` reads on its next call. */
+  /** Writes the scenario that the fakes read on their next call. */
   saveScenario(): void;
   calls(): Call[];
-  run(script: string, args?: string[]): { status: number | null; stdout: string; stderr: string };
+  /** The arguments of every `gh` command. */
+  ghCalls(): string[][];
+  /** Runs a script in `cwd`, by default the fixture's directory. */
+  run(
+    script: string,
+    args?: string[],
+    cwd?: string,
+  ): { status: number | null; stdout: string; stderr: string };
 }
 
 export function stagedOutput(version = "0.5.0", stageId = STAGE_ID): string {
@@ -216,10 +255,16 @@ export function createFixture(): Fixture {
   mkdirSync(bin);
   writeFileSync(join(bin, "npm"), FAKE_NPM);
   chmodSync(join(bin, "npm"), 0o755);
+  writeFileSync(join(bin, "gh"), FAKE_GH);
+  chmodSync(join(bin, "gh"), 0o755);
+  const fakeFetch = join(dir, "fake-fetch.mjs");
+  writeFileSync(fakeFetch, FAKE_FETCH);
   const prefix = join(dir, "npm-prefix");
   const scenarioPath = join(dir, "scenario.json");
   const log = join(dir, "npm-calls.jsonl");
   writeFileSync(log, "");
+  const ghLog = join(dir, "gh-calls.jsonl");
+  writeFileSync(ghLog, "");
 
   const scenario: Scenario = {
     version: "11.21.3",
@@ -230,15 +275,18 @@ export function createFixture(): Fixture {
         stderr: `npm notice stage Provenance statement published to transparency log: ${TLOG}\n`,
       },
     },
+    responses: {},
   };
 
   const env: Record<string, string> = {
     PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(":"),
     HOME: dir,
     TMPDIR: join(dir, "tmp"),
-    FAKE_NPM_SCENARIO: scenarioPath,
+    FAKE_SCENARIO: scenarioPath,
     FAKE_NPM_LOG: log,
     FAKE_NPM_PREFIX: prefix,
+    FAKE_GH_LOG: ghLog,
+    NODE_OPTIONS: `--import=${pathToFileURL(fakeFetch).href}`,
     GITHUB_EVENT_NAME: "workflow_dispatch",
     GITHUB_REF: "refs/heads/main",
     GITHUB_SHA: RELEASE_SHA,
@@ -289,13 +337,19 @@ export function createFixture(): Fixture {
         .filter((line) => line !== "")
         .map((line): Call => JSON.parse(line));
     },
-    run(script, args = []) {
+    ghCalls() {
+      return readFileSync(ghLog, "utf8")
+        .split("\n")
+        .filter((line) => line !== "")
+        .map((line): string[] => JSON.parse(line));
+    },
+    run(script, args = [], cwd = dir) {
       fixture.saveScenario();
       const result = spawnSync(
         process.execPath,
         [join(root, "scripts", "release", script), ...args],
         {
-          cwd: dir,
+          cwd,
           env: fixture.env,
           encoding: "utf8",
         },
@@ -323,4 +377,116 @@ export function commands(fixture: Fixture): string[] {
   return fixture
     .calls()
     .map((call) => call.args.slice(0, call.args[0] === "stage" ? 2 : 1).join(" "));
+}
+
+export const RUN_ID = "987654321";
+/** Where npm serves the attestations of the released version. */
+export const ATTESTATIONS_URL = "https://registry.npmjs.org/-/npm/v1/attestations/ml-dsa@0.5.0";
+/** Stands for the signed bundle, which only the real `gh` can verify. */
+export const PROVENANCE_BUNDLE = { mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json" };
+
+/** What npm shows for the published version, from one `npm view` of the package. */
+export function publicView(fixture: Fixture, latest = "0.5.0") {
+  return {
+    version: "0.5.0",
+    dist: { integrity: `sha512-${sha512(fixture, "base64")}` },
+    "dist-tags": { latest },
+  };
+}
+
+export function sha512(fixture: Fixture, encoding: "hex" | "base64"): string {
+  return createHash("sha512").update(readFileSync(fixture.tarball)).digest(encoding);
+}
+
+/** The signed claims that `gh attestation verify` reports for the provenance of the release. */
+export function provenance(fixture: Fixture) {
+  return {
+    certificate: {
+      sourceRepositoryURI: "https://github.com/inkryptapp/ml-dsa",
+      sourceRepositoryDigest: fixture.env["RELEASE_SHA"],
+      buildSignerURI:
+        "https://github.com/inkryptapp/ml-dsa/.github/workflows/release.yml@refs/heads/main",
+      runInvocationURI: `https://github.com/inkryptapp/ml-dsa/actions/runs/${RUN_ID}/attempts/1`,
+    },
+    subject: { name: "pkg:npm/ml-dsa@0.5.0", digest: { sha512: sha512(fixture, "hex") } },
+  };
+}
+
+/** Formats provenance claims as `gh attestation verify --format json` prints them. */
+export function verifiedOutput({ certificate, subject }: ReturnType<typeof provenance>): string {
+  return JSON.stringify([
+    {
+      verificationResult: {
+        signature: { certificate },
+        statement: { predicateType: "https://slsa.dev/provenance/v1", subject: [subject] },
+      },
+    },
+  ]);
+}
+
+/** Stages the release from `commit`, then publishes it as npm does after the approval. */
+export function publish(fixture: Fixture, commit = RELEASE_SHA): void {
+  fixture.env["RELEASE_SHA"] = commit;
+  fixture.env["GITHUB_SHA"] = commit;
+  const staged = fixture.run("stage.ts");
+  if (staged.status !== 0) {
+    throw new Error(staged.stderr);
+  }
+  const { answers, responses } = fixture.scenario;
+  answers["view"] = { stdout: JSON.stringify(publicView(fixture)) };
+  answers["pack"] = { download: fixture.tarball };
+  answers["attestation verify"] = { stdout: verifiedOutput(provenance(fixture)) };
+  responses[ATTESTATIONS_URL] = {
+    status: 200,
+    body: JSON.stringify({
+      attestations: [
+        {
+          predicateType: "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
+          bundle: { mediaType: "npm's own publish attestation" },
+        },
+        { predicateType: "https://slsa.dev/provenance/v1", bundle: PROVENANCE_BUNDLE },
+      ],
+    }),
+  };
+}
+
+/** A checkout as the announcing jobs have it, with the full history and a bare `origin`. */
+export interface Repository {
+  checkout: string;
+  remote: string;
+  git(...args: string[]): string;
+  /** Commits `message` on `main`, pushes it and returns the commit's SHA. */
+  commit(message: string): string;
+  /** The commit that the remote tag resolves to, or an empty string. */
+  remoteTag(tag: string): string;
+}
+
+export function createRepository(fixture: Fixture): Repository {
+  const checkout = join(fixture.dir, "checkout");
+  const remote = join(fixture.dir, "remote.git");
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+      cwd: checkout,
+      env: fixture.env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  mkdirSync(checkout);
+  git("init", "--quiet", "--initial-branch=main");
+  git("init", "--quiet", "--bare", remote);
+  git("remote", "add", "origin", remote);
+  return {
+    checkout,
+    remote,
+    git,
+    commit(message) {
+      // Like GitHub's squash merge, store the message as given, with its trailing whitespace.
+      git("commit", "--quiet", "--allow-empty", "--cleanup=verbatim", "--message", message);
+      git("push", "--quiet", "origin", "main");
+      return git("rev-parse", "HEAD");
+    },
+    remoteTag(tag) {
+      return git("--git-dir", remote, "for-each-ref", `refs/tags/${tag}`, "--format=%(objectname)");
+    },
+  };
 }

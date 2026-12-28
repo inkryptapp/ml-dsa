@@ -23,6 +23,7 @@ import {
   main,
   npm,
   parseJson,
+  readStagedRecord,
 } from "./release.ts";
 
 await main(() => {
@@ -32,20 +33,7 @@ await main(() => {
       "Usage: node scripts/release/verify-stage.ts <release-record.json> <run-id> <stage-id>",
     ]);
   }
-  const record = parseJson(readFileSync(recordPath, "utf8"));
-
-  const recordedRun = get(record, "run", "id");
-  if (recordedRun !== runId) {
-    throw new Stop([`The record belongs to run ${String(recordedRun)}, not ${runId}`]);
-  }
-  const outcome = get(record, "stage", "outcome");
-  if (outcome !== "staged") {
-    throw new Stop([
-      `The run's submission outcome is ${String(outcome)}: ${String(get(record, "stage", "detail"))}`,
-      "Do not approve a stage from this run. Reject any stage it left by ID with npm 2FA, " +
-        "then dispatch a fresh run.",
-    ]);
-  }
+  const record = readStagedRecord(recordPath, runId);
   const recordedStage = get(record, "stage", "id");
   if (recordedStage !== stageId) {
     throw new Stop([`The run ${runId} staged ${String(recordedStage)}, not ${stageId}`]);

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 const github = join(import.meta.dirname, "..", "..", ".github");
 const read = (...path: string[]) => readFileSync(join(github, ...path), "utf8");
 const release = read("workflows", "release.yml");
+const announce = read("workflows", "announce.yml");
 const checks = read("workflows", "checks.yml");
 const ci = read("workflows", "ci.yml");
 const prTitle = read("workflows", "pr-title.yml");
@@ -70,6 +71,66 @@ describe("the release workflow", () => {
     );
     expect(job("stage")).toContain("RELEASE_SHA256: ${{ needs.checks.outputs.sha256 }}");
     expect(release).not.toMatch(/npm pack|scripts\/package\/build/);
+  });
+});
+
+describe("the announcing workflow", () => {
+  it("runs only when a maintainer dispatches it", () => {
+    const triggers = announce.slice(
+      announce.indexOf("\non:\n"),
+      announce.indexOf("\npermissions:"),
+    );
+    expect(triggers.match(/\n {2}\w+:/g)).toEqual(["\n  workflow_dispatch:"]);
+  });
+
+  it("can write only to the repository, only in the job that follows the verification", () => {
+    expect(announce).toContain("\npermissions: {}\n");
+    expect(jobs(announce)).toEqual(["verify", "announce"]);
+    expect(job("verify", announce)).toContain(
+      "    if: github.ref == 'refs/heads/main'\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: read\n      actions: read\n",
+    );
+    expect(job("announce", announce)).toContain(
+      "    needs: verify\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n",
+    );
+    // Without id-token and secrets, no job can publish to npm.
+    expect(announce.match(/[\w-]+: write\b/g)).toEqual(["contents: write"]);
+    expect(announce).not.toMatch(/secrets\.|NODE_AUTH_TOKEN|NPM_TOKEN|registry-url:|npm publish/);
+    // Another condition or a tolerated failure could let the announcement follow a failed
+    // verification.
+    expect(announce.match(/\bif:.*$/gm)).toEqual(["if: github.ref == 'refs/heads/main'"]);
+    expect(announce).not.toContain("continue-on-error");
+  });
+
+  it("verifies the record of the given run before any dependency is installed", () => {
+    const verify = job("verify", announce);
+    const steps = [
+      "name: release-record\n          run-id: ${{ inputs.run-id }}",
+      "id: publication\n        run: >-\n          node scripts/release/verify-publication.ts",
+      "pnpm/action-setup@",
+      "pnpm install",
+      "node scripts/release/notes.ts",
+      "name: release-notes",
+    ].map((step) => verify.indexOf(step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+  });
+
+  it("hands the verified identity on as job outputs, and only the notes as a file", () => {
+    expect(job("verify", announce)).toContain(
+      "    outputs:\n      version: ${{ steps.publication.outputs.version }}\n      commit: ${{ steps.publication.outputs.commit }}\n",
+    );
+    expect(announce).toContain("          path: ${{ runner.temp }}/notes.md\n");
+    const announcing = job("announce", announce);
+    expect(announcing).toContain("VERSION: ${{ needs.verify.outputs.version }}");
+    expect(announcing).toContain("COMMIT: ${{ needs.verify.outputs.commit }}");
+    expect(announcing).not.toContain("release-record");
+  });
+
+  it("announces the verified release alone, so a retry never contacts npm", () => {
+    const announcing = job("announce", announce);
+    expect(announcing).toContain("          name: release-notes\n");
+    expect(announcing).toContain("node scripts/release/announce.ts");
+    expect(announcing).not.toMatch(/npm|inputs\.|run-id:/);
   });
 });
 
@@ -164,6 +225,7 @@ describe("the merge gate", () => {
 
 describe.each([
   ["release.yml", release],
+  ["announce.yml", announce],
   ["checks.yml", checks],
   ["ci.yml", ci],
 ])("%s", (_, workflow) => {
