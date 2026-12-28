@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, test } from "vitest";
 
-import { renderReference, verifyReference } from "../scripts/wasm/module.ts";
+import { renderReference, verifyPackedModule, verifyReference } from "../scripts/wasm/module.ts";
 import { mldsaWasmBase64 } from "../src/generated/mldsa-wasm.ts";
 
 const rebuilt = Buffer.from(mldsaWasmBase64, "base64");
@@ -83,5 +83,51 @@ describe("verify:wasm comparison", () => {
     const committed = fileURLToPath(new URL("../src/generated/mldsa-wasm.ts", import.meta.url));
 
     expect(verifyUnchanged(committed)).not.toThrow();
+  });
+});
+
+describe("verify:wasm --tarball comparison", () => {
+  const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+  const packed = (bytes: Uint8Array) =>
+    `const bytes = decode("${Buffer.from(bytes).toString("base64")}");\nexport { bytes };\n`;
+
+  test("accepts a packed module that embeds the rebuilt bytes", () => {
+    expect(() => verifyPackedModule(rebuilt, packed(rebuilt), "a.tgz")).not.toThrow();
+  });
+
+  test("rejects one changed byte, reports where and how to pack again", () => {
+    const changed = Uint8Array.from(rebuilt);
+    changed[1000] = (changed[1000] ?? 0) ^ 0x01;
+
+    expect(() => verifyPackedModule(rebuilt, packed(changed), "a.tgz")).toThrow(
+      `rebuilt module differs from a.tgz at byte 1000: ` +
+        `rebuilt ${rebuilt.length} bytes, SHA-256 ${digest(rebuilt)}; ` +
+        `packed ${changed.length} bytes, SHA-256 ${digest(changed)}; ` +
+        "run pnpm run build and pack again",
+    );
+  });
+
+  test("rejects an encoding that the package cannot decode", () => {
+    expect(mldsaWasmBase64).toMatch(/==$/);
+    const code = `const bytes = decode("${mldsaWasmBase64.slice(0, -1)}");\n`;
+
+    expect(() => verifyPackedModule(rebuilt, code, "a.tgz")).toThrow();
+  });
+
+  test("rejects extra bytes before the module", () => {
+    const extended = Buffer.concat([Buffer.alloc(3), rebuilt]);
+
+    expect(() => verifyPackedModule(rebuilt, packed(extended), "a.tgz")).toThrow(
+      "rebuilt module differs from a.tgz at byte 1:",
+    );
+  });
+
+  test.each([
+    ["no module", "export {};\n", 0],
+    ["a second module", packed(rebuilt) + packed(rebuilt.subarray(0, 100)), 2],
+  ])("rejects a package with %s", (_, code, count) => {
+    expect(() => verifyPackedModule(rebuilt, code, "a.tgz")).toThrow(
+      `a.tgz embeds ${count} WebAssembly modules, expected 1`,
+    );
   });
 });

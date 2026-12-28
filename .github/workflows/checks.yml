@@ -1,0 +1,158 @@
+name: Checks
+
+# The automated checks that a merge and a release both require. ci.yml and release.yml call this
+# workflow. It packs the package once, and every check of the package uses that tarball. Each job
+# leaves evidence that the caller judges with scripts/release/checks.ts, because a caller cannot
+# tell a skipped job from a passed one by the result of this workflow.
+on:
+  workflow_call:
+    outputs:
+      file:
+        description: File name of the tarball in the release-tarball artifact
+        value: ${{ jobs.pack.outputs.file }}
+      sha256:
+        description: SHA-256 of that tarball when it was packed
+        value: ${{ jobs.pack.outputs.sha256 }}
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: Build and pack once
+    runs-on: ubuntu-24.04
+    outputs:
+      file: ${{ steps.pack.outputs.file }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build and pack
+        id: pack
+        run: |
+          node scripts/package/build.ts
+          mkdir "$RUNNER_TEMP/release"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/release"
+          file="ml-dsa-$(node -p 'require("./package.json").version').tgz"
+          test "$(ls "$RUNNER_TEMP/release")" = "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/release/$file" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tarball
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+
+  quality:
+    name: Lint, format and type checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run check
+      - name: Confirm the checks left the worktree unchanged
+        run: test -z "$(git status --porcelain)"
+      - run: node scripts/release/evidence.ts quality "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-quality
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
+
+  wasm:
+    name: Reproduce the WebAssembly module
+    needs: pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-tarball
+          path: ${{ runner.temp }}/release
+      - name: Rebuild the module and compare it with the committed and the packed bytes
+        run: node scripts/wasm/main.ts verify --tarball "$RUNNER_TEMP/release/$FILE"
+        env:
+          FILE: ${{ needs.pack.outputs.file }}
+      - name: Record the compared tarball
+        run: >-
+          node scripts/release/evidence.ts wasm "$RUNNER_TEMP/evidence"
+          --tarball "$RUNNER_TEMP/release/$FILE"
+        env:
+          FILE: ${{ needs.pack.outputs.file }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-wasm
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
+
+  test:
+    name: Vitest on the packed tarball, Node.js ${{ matrix.node }}
+    needs: pack
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node: "22"
+            check: test-node-22
+          - node: lts/*
+            check: test-node-lts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm exec playwright install --with-deps --only-shell chromium firefox webkit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-tarball
+          path: ${{ runner.temp }}/release
+      # test/release/installed.test.ts proves the suite installed exactly this tarball. The evidence
+      # step requires the report to show that test, every other required test and every vector passed.
+      - name: Run the suite on the packed tarball
+        id: suite
+        run: pnpm test --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
+        env:
+          ML_DSA_TARBALL: ${{ runner.temp }}/release/${{ needs.pack.outputs.file }}
+      # Also runs after a failed suite, to name each vector that is missing from its report. The job
+      # has failed by then, so the upload below is skipped.
+      - name: Reconcile the report and record the tested tarball
+        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
+        run: >-
+          node scripts/release/evidence.ts "$CHECK" "$RUNNER_TEMP/evidence"
+          --tarball "$RUNNER_TEMP/release/$FILE" --report "$RUNNER_TEMP/vitest.json"
+        env:
+          CHECK: ${{ matrix.check }}
+          FILE: ${{ needs.pack.outputs.file }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-${{ matrix.check }}
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error

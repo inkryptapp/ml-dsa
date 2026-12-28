@@ -269,6 +269,23 @@ export function checkModule(bytes: Uint8Array<ArrayBuffer>): Layout {
   };
 }
 
+/** Locates and identifies the first difference between the rebuilt and another module, if any. */
+function describeDifference(
+  rebuilt: Uint8Array,
+  other: Uint8Array,
+  label: string,
+): string | undefined {
+  const length = Math.min(rebuilt.length, other.length);
+  let offset = 0;
+  while (offset < length && rebuilt[offset] === other[offset]) {
+    offset++;
+  }
+  return offset === rebuilt.length && offset === other.length
+    ? undefined
+    : `byte ${offset}: rebuilt ${rebuilt.length} bytes, SHA-256 ${sha256(rebuilt)}; ` +
+        `${label} ${other.length} bytes, SHA-256 ${sha256(other)}`;
+}
+
 /**
  * Fails unless the reference file at `path` embeds exactly the rebuilt bytes, in exactly the
  * text that `build:wasm` would write. Reads the file and never writes it.
@@ -279,21 +296,34 @@ export function verifyReference(rebuilt: Uint8Array, path: string): void {
   if (encoded === undefined) {
     throw new Error(`${path} has no mldsaWasmBase64 string; run pnpm run build:wasm`);
   }
-  const reference = Buffer.from(encoded, "base64");
-  const length = Math.min(rebuilt.length, reference.length);
-  let offset = 0;
-  while (offset < length && rebuilt[offset] === reference[offset]) {
-    offset++;
-  }
-  if (offset < length || rebuilt.length !== reference.length) {
-    throw new Error(
-      `rebuilt module differs from ${path} at byte ${offset}: ` +
-        `rebuilt ${rebuilt.length} bytes, SHA-256 ${sha256(rebuilt)}; ` +
-        `reference ${reference.length} bytes, SHA-256 ${sha256(reference)}`,
-    );
+  const difference = describeDifference(rebuilt, Buffer.from(encoded, "base64"), "reference");
+  if (difference !== undefined) {
+    throw new Error(`rebuilt module differs from ${path} at ${difference}`);
   }
   if (text !== renderReference(rebuilt)) {
     throw new Error(`${path} differs from the generated text; run pnpm run build:wasm`);
+  }
+}
+
+/**
+ * Fails unless `code`, the `dist/index.js` of the package tarball at `path`, embeds exactly one
+ * WebAssembly module and that module has the rebuilt bytes.
+ */
+export function verifyPackedModule(rebuilt: Uint8Array, code: string, path: string): void {
+  // Every base64-encoded module starts with the encoded magic number "\0asm". Take the whole string
+  // literal around it, so that extra bytes before the module are compared too.
+  const modules = [...code.matchAll(/(["'`])([A-Za-z0-9+/]*AGFzb[A-Za-z0-9+/]*={0,2})\1/g)];
+  const encoded = modules[0]?.[2];
+  if (encoded === undefined || modules.length !== 1) {
+    throw new Error(`${path} embeds ${modules.length} WebAssembly modules, expected 1`);
+  }
+  // atob decodes as the package does and throws for text that the package could not decode.
+  const packed = Buffer.from(atob(encoded), "latin1");
+  const difference = describeDifference(rebuilt, packed, "packed");
+  if (difference !== undefined) {
+    throw new Error(
+      `rebuilt module differs from ${path} at ${difference}; run pnpm run build and pack again`,
+    );
   }
 }
 

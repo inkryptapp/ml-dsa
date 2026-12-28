@@ -51,12 +51,52 @@ pnpm run build:wasm    # rebuild and rewrite src/generated/mldsa-wasm.ts
 
 Every pull request and push to `main` runs these workflows:
 
-| Workflow                         | What it runs                                                                                                     |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/ci.yml`       | `pnpm run check`, then confirms the worktree is unchanged.                                                       |
-| `.github/workflows/test.yml`     | `pnpm test` on Node.js 22 and the current active LTS release, each with Playwright Chromium, Firefox and WebKit. |
-| `.github/workflows/wasm.yml`     | `node scripts/wasm/main.ts verify` with the submodule checked out and no development dependencies installed.     |
-| `.github/workflows/pr-title.yml` | `pnpm run check:pr-title` on the pull request title (pull requests only).                                        |
+| Workflow                         | What it runs                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------ |
+| `.github/workflows/ci.yml`       | The shared checks, then the job `Required checks`, which judges their results. |
+| `.github/workflows/pr-title.yml` | `pnpm run check:pr-title` on the pull request title (pull requests only).      |
+
+`.github/workflows/checks.yml` holds the shared checks. The [release workflow](docs/releasing.md) runs the same file, so a release passes exactly what a pull request passes. It packs the package once, and every check of the package uses that tarball.
+
+| Job       | What it runs                                                                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pack`    | Builds and packs the tarball, and reports its SHA-256.                                                                                                                                                        |
+| `quality` | `pnpm run check`, then confirms the worktree is unchanged.                                                                                                                                                    |
+| `wasm`    | `node scripts/wasm/main.ts verify --tarball <tarball>` with the submodule checked out and no development dependencies installed. Rebuilds the module and compares it with the committed and the packed bytes. |
+| `test`    | `pnpm test` with `ML_DSA_TARBALL` set to the tarball, on Node.js 22 and the current active LTS release, each with Playwright Chromium, Firefox and WebKit.                                                    |
+
+### What the checks must prove
+
+Each check job except `pack` leaves an evidence file. The rules for these files are in `scripts/release/checks.ts`. `Required checks` fails if a job failed, was skipped or left no evidence, or if the `wasm` or a `test` job used a tarball with another SHA-256.
+
+A `test` job leaves evidence only if its Vitest JSON report shows all of the following:
+
+- Each of the 1,938 applicable ACVP and Wycheproof records passed exactly once. The job names every record that is missing, repeated, unexpected, failed or skipped, with its pinned file, suite, set, group and `tcId`.
+- The tests passed that publicly verify the 270 ACVP and 233 Wycheproof signatures, and the test that the installed package is the tarball.
+- Every test file listed in `REQUIRED_FILES` ran and passed, and every file in `TEST_COUNTS` ran exactly that number of tests. These are the RFC 10073 examples and controls, the browser contexts and policies, and the native WebCrypto checks.
+- The suite ran on the Node.js version that the evidence records: Node.js 22 for one job, Node.js 26 or later for the other.
+- No test was skipped, apart from the macOS tests in `test/browser/browsers.test.ts` and, on Node.js 22 only, the native WebCrypto checks in `test/interop/node.test.ts`.
+
+If you rename, move, add or remove a required test, update the lists in `scripts/release/checks.ts` in the same pull request, and their independent copy in `test/release/evidence.test.ts`. No check measures speed.
+
+### Required GitHub checks
+
+`.github/rulesets/main.json` is the ruleset for `main`. It requires the checks `Required checks` and `Conventional Commits title` from GitHub Actions, allows only squash merges of pull requests, and blocks force pushes and deletion. Nobody can bypass it.
+
+Merging a change to this file does not change the repository settings. A repository administrator applies it:
+
+```sh
+# The first time
+gh api --method POST repos/inkryptapp/ml-dsa/rulesets --input .github/rulesets/main.json
+# After a change, with the ID that `gh api repos/inkryptapp/ml-dsa/rulesets` lists
+gh api --method PUT repos/inkryptapp/ml-dsa/rulesets/<id> --input .github/rulesets/main.json
+# Use the checked pull request title for the squash commit
+gh api --method PATCH repos/inkryptapp/ml-dsa -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY
+```
+
+Confirm the rules that apply with `gh api repos/inkryptapp/ml-dsa/rules/branches/main`. Until the ruleset is applied, GitHub does not block a merge with failed or missing checks.
+
+### Rules in the code
 
 The checks enforce these rules:
 

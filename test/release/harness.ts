@@ -39,6 +39,19 @@ function semverOfRealNpm(): string {
 export const RELEASE_SHA = "0123456789abcdef0123456789abcdef01234567";
 export const STAGE_ID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 export const BROWSERS = { chromium: "149.0.7795.2", firefox: "151.0", webkit: "26.4" };
+/** What a test check that ran the full suite records about its tests. Counts are from spec #21. */
+export const TESTS = {
+  passed: 3000,
+  skipped: [],
+  vectors: {
+    public: { "ML-DSA-44": 215, "ML-DSA-65": 245, "ML-DSA-87": 276 },
+    keygen: { "ML-DSA-44": 25, "ML-DSA-65": 25, "ML-DSA-87": 25 },
+    "private-deterministic-seed": { "ML-DSA-44": 88, "ML-DSA-65": 98, "ML-DSA-87": 89 },
+    "private-expanded-key": { "ML-DSA-44": 60, "ML-DSA-65": 60, "ML-DSA-87": 60 },
+    "private-formatted-message": { "ML-DSA-44": 105, "ML-DSA-65": 105, "ML-DSA-87": 105 },
+    "private-mu": { "ML-DSA-44": 113, "ML-DSA-65": 122, "ML-DSA-87": 122 },
+  },
+};
 export const TLOG = "https://search.sigstore.dev/?logIndex=123456789";
 
 /** What the fake `npm` answers for one command, keyed by its first words such as `stage publish`. */
@@ -188,11 +201,12 @@ export function createFixture(): Fixture {
 
   const evidenceDir = join(dir, "evidence");
   mkdirSync(evidenceDir);
+  const suite = { tarballSha256: digest, browsers: BROWSERS, tests: TESTS };
   const checks = [
-    { check: "quality", node: "v24.11.0" },
-    { check: "wasm", node: "v24.11.0" },
-    { check: "test-node-22", node: "v22.22.1", tarballSha256: digest, browsers: BROWSERS },
-    { check: "test-node-lts", node: "v24.11.0", tarballSha256: digest, browsers: BROWSERS },
+    { check: "quality", node: "v26.4.0" },
+    { check: "wasm", node: "v26.4.0", tarballSha256: digest },
+    { check: "test-node-22", node: "v22.22.1", ...suite },
+    { check: "test-node-lts", node: "v26.4.0", ...suite },
   ];
   for (const evidence of checks) {
     writeFileSync(join(evidenceDir, `${evidence.check}.json`), JSON.stringify(evidence));
@@ -290,6 +304,13 @@ export function createFixture(): Fixture {
     },
   };
   return fixture;
+}
+
+/** Changes the evidence one check left. A field set to `undefined` is removed. */
+export function editEvidence(fixture: Fixture, check: string, change: object): void {
+  const path = join(fixture.evidenceDir, `${check}.json`);
+  const evidence: object = JSON.parse(readFileSync(path, "utf8"));
+  writeFileSync(path, JSON.stringify({ ...evidence, ...change }));
 }
 
 /** Reads the record the staging script left, if any. */
