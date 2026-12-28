@@ -1,0 +1,3309 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>ml-dsa demo: sign something, then try to break it</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23CDE4DB'/%3E%3Cpath d='M11 0h10v12l-3-2-3 3-4-2zM14 17l3-3 3 2 3-1v17H14z' fill='%2310292C'/%3E%3C/svg%3E"
+    />
+    <style>
+      /* Atkinson Hyperlegible keeps similar characters apart, which matters when the content is bytes. */
+      @font-face {
+        font-family: "AH Next";
+        font-weight: 200 800;
+        font-display: swap;
+        src: url("fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+      }
+      @font-face {
+        font-family: "AH Next";
+        font-weight: 200 800;
+        font-display: swap;
+        src: url("fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+          U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: "AH Mono";
+        font-weight: 200 800;
+        font-display: swap;
+        src: url("fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2") format("woff2");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+          U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+      }
+      @font-face {
+        font-family: "AH Mono";
+        font-weight: 200 800;
+        font-display: swap;
+        src: url("fonts/atkinson-hyperlegible-mono-latin-ext-wght-normal.woff2") format("woff2");
+        unicode-range:
+          U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+          U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+      }
+
+      :root {
+        --ground: #cde4db; /* sea glass */
+        --paper: #fcfdfc; /* the step you are working on */
+        --field: #eef6f2;
+        --ink: #10292c;
+        --ink-2: #35555a;
+        --rule: #b3d0c6;
+        --next: #ffc12e; /* marigold: the one next thing */
+        --valid: #0b5c42;
+        --broken: #a3172b;
+        --second: #6a356d; /* plum: the ECDSA strand of a composite */
+        --sans: "AH Next", system-ui, sans-serif;
+        --mono: "AH Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        --spine: 76px;
+        --rib: 26px;
+        --rib-a: 17px;
+        --rib-b: 9px;
+        --node: 38px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--ground);
+        color: var(--ink);
+        font: 400 17px/1.5 var(--sans);
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ol,
+      ul,
+      dl,
+      dd,
+      figure,
+      pre {
+        margin: 0;
+      }
+      ol,
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 3px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .wrap {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      header.top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 24px;
+        flex-wrap: wrap;
+        padding-top: 12px;
+      }
+      .wordmark {
+        font: 800 22px/1 var(--mono);
+        letter-spacing: -0.04em;
+        text-decoration: none;
+        padding: 8px 0;
+      }
+      header nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 22px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      header nav a {
+        padding: 8px 0;
+      }
+
+      .hero {
+        padding: 16px 0 14px var(--spine);
+      }
+      h1 {
+        font-size: clamp(34px, 6.4vw, 50px);
+        line-height: 1.02;
+        font-weight: 800;
+        letter-spacing: -0.022em;
+        text-wrap: balance;
+        max-width: 13.5em;
+      }
+      .hero p {
+        margin-top: 12px;
+        max-width: 39em;
+        font-size: 17px;
+      }
+
+      /* ---------- the path ---------- */
+      .step {
+        position: relative;
+        display: flex;
+        --node-y: 26px;
+        padding: 3px 0;
+        scroll-margin-top: 8px;
+      }
+      .step.is-open {
+        --node-y: 41px;
+      }
+      .spine {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: var(--spine);
+        display: flex;
+        flex-direction: column;
+      }
+      .seg {
+        display: flex;
+        justify-content: center;
+        align-items: stretch;
+        gap: 4px;
+        min-height: 0;
+        margin-left: -10px;
+      }
+      .seg.in {
+        flex: 0 0 var(--node-y);
+      }
+      .seg.out {
+        flex: 0 0 48px;
+      }
+      .seg.low {
+        flex: 1 1 0;
+      }
+      .step[data-step="1"] .seg.in,
+      .step[data-step="6"] .seg.out,
+      .step[data-step="6"] .seg.low {
+        visibility: hidden;
+      }
+      .seg i {
+        display: block;
+        flex: 0 0 var(--rib);
+        background-size: 100% 1024px;
+        image-rendering: pixelated;
+      }
+      .seg.split i.a {
+        flex-basis: var(--rib-a);
+      }
+      .seg.split i.b {
+        flex-basis: var(--rib-b);
+      }
+      .seg:not(.split) i.b {
+        display: none;
+      }
+      .seg i[data-m="ahead"] {
+        background: repeating-linear-gradient(
+            180deg,
+            transparent 0 6px,
+            rgba(16, 41, 44, 0.25) 6px 8px
+          )
+          rgba(252, 253, 252, 0.55);
+        box-shadow:
+          inset 2px 0 #4a726d,
+          inset -2px 0 #4a726d;
+      }
+      .seg i[data-m="plain"] {
+        flex-basis: 8px;
+        margin: 0 9px;
+        background: var(--ink);
+      }
+      .seg i.a[data-m="key"] {
+        background-image: var(--w-key-a);
+        box-shadow:
+          inset 2px 0 var(--ink),
+          inset -2px 0 var(--ink);
+      }
+      .seg i.b[data-m="key"] {
+        background-image: var(--w-key-b);
+        box-shadow:
+          inset 1.5px 0 var(--second),
+          inset -1.5px 0 var(--second);
+      }
+      .seg i.a[data-m="sig"] {
+        background-image: var(--w-sig-a);
+        box-shadow:
+          inset 2px 0 var(--ink),
+          inset -2px 0 var(--ink);
+      }
+      .seg i.b[data-m="sig"] {
+        background-image: var(--w-sig-b);
+        box-shadow:
+          inset 1.5px 0 var(--second),
+          inset -1.5px 0 var(--second);
+      }
+      .seg i.a[data-m="bad"] {
+        background-image: var(--w-bad-a);
+        box-shadow:
+          inset 2px 0 var(--broken),
+          inset -2px 0 var(--broken);
+      }
+      .seg i.b[data-m="bad"] {
+        background-image: var(--w-bad-b);
+        box-shadow:
+          inset 1.5px 0 var(--broken),
+          inset -1.5px 0 var(--broken);
+      }
+
+      /* The tear. Both ends are always clipped with seven points, so that tearing and mending animate. */
+      .step[data-step="4"] .seg.out i {
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 100%, 50% 100%, 25% 100%, 0 100%);
+        transition: clip-path 0.28s ease-out;
+      }
+      .step[data-step="4"] .seg.low i {
+        clip-path: polygon(0 0, 25% 0, 50% 0, 75% 0, 100% 0, 100% 100%, 0 100%);
+      }
+      .step[data-step="4"] .seg.low i,
+      .step[data-step="5"] .seg.in i {
+        transition:
+          transform 0.34s cubic-bezier(0.3, 1.6, 0.5, 1),
+          clip-path 0.28s ease-out;
+      }
+      .step[data-step="4"] .seg.out i.torn {
+        clip-path: polygon(
+          0 0,
+          100% 0,
+          100% calc(100% - 9px),
+          75% 100%,
+          50% calc(100% - 12px),
+          25% calc(100% - 2px),
+          0 calc(100% - 8px)
+        );
+      }
+      .step[data-step="4"] .seg.low i.torn {
+        clip-path: polygon(0 26px, 25% 18px, 50% 30px, 75% 19px, 100% 25px, 100% 100%, 0 100%);
+        transform: translateX(10px);
+      }
+      .step[data-step="5"] .seg.in i.torn {
+        transform: translateX(10px);
+      }
+      .step[data-step="4"].torn {
+        min-height: 136px;
+      }
+      .step[data-step="4"].torn.is-closed {
+        min-height: 96px;
+      }
+      .step[data-step="4"].is-closed .seg.out {
+        flex-basis: 30px;
+      }
+      .step[data-step="4"].is-closed .seg.low i.torn {
+        clip-path: polygon(0 18px, 25% 10px, 50% 22px, 75% 11px, 100% 17px, 100% 100%, 0 100%);
+      }
+
+      .node {
+        position: absolute;
+        top: calc(var(--node-y) - var(--node) / 2);
+        left: calc(50% - var(--node) / 2 - 5px);
+        width: var(--node);
+        height: var(--node);
+        display: grid;
+        place-items: center;
+        border: 3px solid var(--ink);
+        border-radius: 50%;
+        background: var(--paper);
+        font-weight: 800;
+        font-size: 16px;
+        line-height: 1;
+      }
+      .node svg {
+        width: 55%;
+        height: 55%;
+      }
+      .is-locked .node {
+        background: var(--ground);
+        border-width: 2px;
+        border-color: var(--ink-2);
+        color: var(--ink-2);
+      }
+      .is-done .node {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .is-current .node {
+        background: var(--next);
+        color: var(--ink);
+        box-shadow: 0 0 0 5px rgba(255, 193, 46, 0.42);
+      }
+      .step.is-closed.is-done:not(.torn),
+      .step.is-locked {
+        --node: 28px;
+      }
+      .step.is-closed.is-done:not(.torn) .node {
+        border-width: 2.5px;
+      }
+      .step.torn .node {
+        background: var(--broken);
+        border-color: var(--broken);
+        color: #fff;
+        border-radius: 7px;
+        box-shadow: 0 0 0 3px var(--paper);
+      }
+
+      .card {
+        flex: 1;
+        min-width: 0;
+        margin-left: var(--spine);
+        border-radius: 14px;
+      }
+      .is-open .card {
+        background: var(--paper);
+        padding: 23px 28px 26px;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 4px 16px;
+        min-height: 46px;
+      }
+      .is-open .head {
+        min-height: 30px;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .is-closed .head,
+      .is-locked .head {
+        padding: 4px 0;
+      }
+      .head .titles {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 14px;
+      }
+      h2 {
+        font-size: 22px;
+        line-height: 30px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      .is-locked h2 {
+        font-weight: 600;
+        color: var(--ink-2);
+        font-size: 19px;
+      }
+      .is-closed h2 {
+        font-size: 19px;
+      }
+      .sum {
+        color: var(--ink-2);
+        font-size: 15px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .is-open .sum {
+        display: none;
+      }
+      .is-closed .sum {
+        color: var(--ink);
+      }
+      .panel {
+        display: none;
+      }
+      .is-open .panel {
+        display: block;
+      }
+      .panel > * + * {
+        margin-top: 16px;
+      }
+      h3 {
+        font-size: 17px;
+        font-weight: 700;
+        line-height: 1.35;
+      }
+
+      /* ---------- controls ---------- */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px 18px;
+        border: 2px solid var(--ink);
+        border-radius: 9px;
+        background: transparent;
+        font-weight: 700;
+        font-size: 16px;
+        line-height: 1.25;
+        cursor: pointer;
+        text-align: center;
+      }
+      .btn:hover:not(:disabled) {
+        background: var(--field);
+      }
+      .btn.primary {
+        background: var(--next);
+      }
+      .btn.primary:hover:not(:disabled) {
+        background: #ffcd57;
+      }
+      .step:not(.is-next) .btn.primary {
+        background: transparent;
+      }
+      .step:not(.is-next) .btn.primary:hover:not(:disabled) {
+        background: var(--field);
+      }
+      .btn:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .link {
+        background: none;
+        border: 0;
+        padding: 6px 2px;
+        min-height: 36px;
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .link:hover {
+        text-decoration-thickness: 2px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 12px;
+      }
+      .note {
+        font-size: 15px;
+        color: var(--ink-2);
+        max-width: 40em;
+      }
+      .warn {
+        font-size: 15px;
+        border-left: 4px solid var(--broken);
+        padding: 2px 0 2px 12px;
+        max-width: 40em;
+      }
+      .error {
+        color: var(--broken);
+        font-weight: 700;
+      }
+
+      label.field {
+        display: block;
+        font-weight: 700;
+        font-size: 16px;
+      }
+      .field-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 4px 12px;
+        flex-wrap: wrap;
+        margin-bottom: 6px;
+      }
+      .count {
+        font: 400 13px/1.4 var(--mono);
+        color: var(--ink-2);
+      }
+      .count.over {
+        color: var(--broken);
+        font-weight: 700;
+      }
+      textarea,
+      input[type="text"] {
+        width: 100%;
+        display: block;
+        padding: 10px 12px;
+        border: 1.5px solid #5d7f7c;
+        border-radius: 8px;
+        background: var(--field);
+        font-size: 16px;
+        line-height: 1.45;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 68px;
+      }
+      .changed textarea,
+      .changed input[type="text"] {
+        border: 2.5px solid var(--broken);
+        background: #fdf1f2;
+      }
+      .flag {
+        color: var(--broken);
+        font-weight: 700;
+        font-size: 14px;
+      }
+
+      /* ---------- step 1 ---------- */
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+      }
+      .modes {
+        display: inline-flex;
+        flex-wrap: wrap;
+        border: 2px solid var(--ink);
+        border-radius: 10px;
+        padding: 3px;
+        gap: 3px;
+      }
+      .modes label {
+        position: relative;
+        cursor: pointer;
+      }
+      .modes input {
+        position: absolute;
+        opacity: 0;
+        inset: 0;
+        margin: 0;
+        cursor: pointer;
+      }
+      .modes label > span {
+        display: block;
+        padding: 7px 16px;
+        border-radius: 6px;
+        font-weight: 700;
+        font-size: 16px;
+      }
+      .modes input:checked + span {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .modes input:focus-visible + span {
+        outline: 3px solid var(--ink);
+        outline-offset: 5px;
+      }
+      .use-row {
+        flex-wrap: nowrap;
+        gap: 18px;
+      }
+      .use-row .btn {
+        flex: none;
+      }
+      .use-row .note {
+        font-size: 14px;
+        line-height: 1.4;
+      }
+      .cols,
+      .choice {
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1.7fr) 72px 88px minmax(0, 1fr);
+        column-gap: 14px;
+        align-items: center;
+        padding: 0 12px;
+      }
+      .cols {
+        font-size: 13px;
+        color: var(--ink-2);
+        padding-bottom: 6px;
+        line-height: 1.3;
+      }
+      .choice {
+        min-height: 44px;
+        padding-block: 3px;
+        border-top: 1px solid var(--rule);
+        cursor: pointer;
+      }
+      .choice:last-child {
+        border-bottom: 1px solid var(--rule);
+      }
+      .choice:hover {
+        background: var(--field);
+      }
+      .choice:has(input:checked) {
+        background: var(--field);
+        box-shadow: inset 4px 0 var(--ink);
+      }
+      .choice input {
+        margin: 0;
+        width: 18px;
+        height: 18px;
+        accent-color: var(--ink);
+      }
+      .choice b {
+        display: block;
+        font-size: 17px;
+        line-height: 1.3;
+      }
+      .choice small {
+        display: block;
+        font-size: 13px;
+        color: var(--ink-2);
+        line-height: 1.35;
+      }
+      .num {
+        font: 400 14px/1.3 var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .sizebar {
+        display: block;
+        height: 6px;
+        margin-top: 3px;
+        border-radius: 0 3px 3px 0;
+        background: var(--ink);
+        min-width: 2px;
+      }
+      .sizebar.two {
+        background: linear-gradient(
+          90deg,
+          var(--ink) 0 calc(100% - 6px),
+          var(--paper) 0 calc(100% - 4px),
+          var(--second) 0
+        );
+      }
+      .choice small.only-narrow {
+        display: none;
+      }
+
+      /* ---------- byte views ---------- */
+      .bytes-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 4px 16px;
+        flex-wrap: wrap;
+      }
+      .bytes-head .size {
+        font: 700 15px/1.4 var(--mono);
+      }
+      .fabric {
+        display: block;
+        width: 100%;
+        height: 46px;
+        margin-top: 8px;
+      }
+      .parts-legend {
+        display: flex;
+        justify-content: space-between;
+        gap: 4px 16px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+        font-size: 14px;
+      }
+      .parts-legend span {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+      }
+      .parts-legend span::before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        background: var(--ink);
+        flex: none;
+      }
+      .parts-legend span.second::before {
+        background: var(--second);
+      }
+      .ends {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px 16px;
+        margin-top: 8px;
+      }
+      .ends code {
+        font: 400 14px/1.6 var(--mono);
+        overflow-wrap: anywhere;
+      }
+      .ends .actions {
+        gap: 0 14px;
+      }
+      details > summary {
+        cursor: pointer;
+        font-size: 15px;
+        font-weight: 600;
+        padding: 6px 0;
+        width: fit-content;
+      }
+      .dump {
+        max-height: 230px;
+        overflow: auto;
+        margin-top: 4px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: var(--field);
+        font: 400 12.5px/1.75 var(--mono);
+        white-space: pre;
+      }
+      .dump em {
+        font-style: normal;
+        color: var(--ink-2);
+      }
+      .dump strong {
+        display: block;
+        color: var(--second);
+      }
+      .secret {
+        border-top: 1px solid var(--rule);
+        padding-top: 16px;
+      }
+      .seed {
+        display: block;
+        margin-top: 10px;
+        padding: 10px 12px;
+        border: 1.5px dashed var(--ink);
+        border-radius: 8px;
+        font: 400 14px/1.8 var(--mono);
+        overflow-wrap: anywhere;
+      }
+
+      /* ---------- verdict ---------- */
+      .verdict {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 20px;
+        align-items: center;
+        padding: 22px 24px;
+        border-radius: 10px;
+        background: var(--field);
+      }
+      .verdict svg {
+        width: 68px;
+        height: 68px;
+        grid-row: span 2;
+      }
+      .verdict .word {
+        font-size: clamp(42px, 9vw, 68px);
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.025em;
+      }
+      .verdict .why {
+        font-size: 16px;
+        line-height: 1.45;
+        margin-top: 8px;
+      }
+      .verdict[data-status="valid"] {
+        background: var(--valid);
+        color: #fff;
+      }
+      .verdict[data-status="invalid"] {
+        background: var(--broken)
+          repeating-linear-gradient(135deg, transparent 0 14px, rgba(0, 0, 0, 0.13) 14px 28px);
+        color: #fff;
+      }
+      .verdict[data-status="unchecked"] {
+        border: 3px dashed var(--ink-2);
+      }
+      .verdict.jolt {
+        animation: jolt 0.36s ease-out;
+      }
+      @keyframes jolt {
+        20% {
+          transform: translateX(-9px);
+        }
+        45% {
+          transform: translateX(7px);
+        }
+        70% {
+          transform: translateX(-4px);
+        }
+      }
+
+      .given {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 6px 20px;
+        font-size: 16px;
+      }
+      .given dt {
+        font-weight: 700;
+      }
+      .given dd {
+        overflow-wrap: anywhere;
+      }
+
+      .both li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 4px 18px;
+        align-items: baseline;
+        padding: 8px 0 8px 14px;
+        border-left: var(--rib-a) solid var(--ink);
+      }
+      .both li + li {
+        margin-top: 4px;
+        border-left-color: var(--second);
+        border-left-width: var(--rib-a);
+      }
+      .both .res {
+        font-weight: 800;
+        min-width: 6.5em;
+      }
+      .both .res.ok {
+        color: var(--valid);
+      }
+      .both .res.no {
+        color: var(--broken);
+      }
+
+      .mbar {
+        display: flex;
+        gap: 2px;
+        height: 20px;
+        margin-top: 8px;
+      }
+      .mkey {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 18px;
+        margin-top: 8px;
+        font-size: 14px;
+      }
+      .mkey li {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+      }
+      .mkey i {
+        width: 10px;
+        height: 10px;
+        flex: none;
+      }
+      .mbar span {
+        min-width: 4px;
+      }
+      .m0 {
+        background: #10292c;
+      }
+      .m1 {
+        background: #2e6a66;
+      }
+      .m2 {
+        background: #a3172b;
+      }
+      .m3 {
+        background: #b06a00;
+      }
+      .m4 {
+        background: #6a356d;
+      }
+      .mlist {
+        margin-top: 4px;
+        font-size: 15px;
+      }
+      .mlist li {
+        display: grid;
+        grid-template-columns: 12px minmax(0, 11.5em) 5.5em minmax(0, 1fr);
+        gap: 0 10px;
+        align-items: baseline;
+        padding: 5px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      .mlist i {
+        width: 12px;
+        height: 12px;
+      }
+      .mlist code {
+        font: 400 13px/1.5 var(--mono);
+        overflow-wrap: anywhere;
+      }
+      .mlist .len {
+        font: 400 13px/1.5 var(--mono);
+        color: var(--ink-2);
+      }
+
+      /* ---------- step 5 ---------- */
+      .tamper {
+        border: 1.5px solid var(--rule);
+        border-radius: 10px;
+        padding: 14px;
+      }
+      .tamper .fabric {
+        cursor: crosshair;
+        margin-top: 16px;
+      }
+      .fabric-wrap {
+        position: relative;
+      }
+      .pin {
+        position: absolute;
+        top: 3px;
+        width: 0;
+        height: 0;
+        margin-left: -8px;
+        border: 8px solid transparent;
+        border-top: 11px solid var(--broken);
+        border-bottom: 0;
+        pointer-events: none;
+      }
+      .bitview {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 22px;
+        margin-top: 10px;
+        font-size: 15px;
+      }
+      .bits {
+        display: grid;
+        grid-template-columns: repeat(8, 20px);
+        gap: 2px;
+        font: 400 14px/22px var(--mono);
+        text-align: center;
+      }
+      .bits span {
+        background: var(--field);
+        border-radius: 3px;
+      }
+      .bits span.hit {
+        background: var(--broken);
+        color: #fff;
+        font-weight: 800;
+      }
+      .onward {
+        border-top: 1px solid var(--rule);
+        padding-top: 16px;
+      }
+
+      /* ---------- step 6 ---------- */
+      .progress {
+        display: grid;
+        gap: 8px;
+      }
+      .progress .track {
+        height: 12px;
+        border-radius: 6px;
+        background: var(--field);
+        overflow: hidden;
+        box-shadow: inset 0 0 0 1.5px #5d7f7c;
+      }
+      .progress .fill {
+        height: 100%;
+        width: 0;
+        background: var(--ink);
+      }
+      .progress p {
+        font-size: 15px;
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+      }
+      .progress .live {
+        font: 400 14px/1.5 var(--mono);
+      }
+      table.bench {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      .bench th,
+      .bench td {
+        text-align: left;
+        vertical-align: top;
+        padding: 9px 14px 9px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      .bench thead th {
+        font-size: 14px;
+        font-weight: 700;
+        border-bottom: 2px solid var(--ink);
+        padding-bottom: 6px;
+        vertical-align: bottom;
+      }
+      .bench thead th small {
+        display: block;
+        font-weight: 400;
+        color: var(--ink-2);
+        font-size: 13px;
+      }
+      .bench tbody th {
+        font-size: 14px;
+        line-height: 1.35;
+        font-weight: 400;
+        width: 27%;
+      }
+      .bench tbody tr.mine th {
+        font-weight: 800;
+      }
+      .bench tbody th span {
+        white-space: nowrap;
+      }
+      .bench tbody th small {
+        display: block;
+        font-weight: 400;
+        font-size: 12.5px;
+        color: var(--ink-2);
+      }
+      .cell {
+        position: relative;
+        display: block;
+      }
+      .cell b {
+        font: 700 15px/1.3 var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .cell small {
+        font: 400 12px/1.3 var(--mono);
+        color: var(--ink-2);
+        margin-left: 8px;
+        white-space: nowrap;
+      }
+      .cell .plot {
+        display: block;
+        position: relative;
+        height: 12px;
+        margin-top: 4px;
+      }
+      .cell .bar {
+        position: absolute;
+        left: 0;
+        top: 2px;
+        height: 8px;
+        border-radius: 0 4px 4px 0;
+        background: #2e6a66;
+      }
+      .mine .cell .bar {
+        background: var(--ink);
+      }
+      .cell .spread {
+        position: absolute;
+        top: 5px;
+        height: 2px;
+        background: #b06a00;
+      }
+      .cell .spread::before,
+      .cell .spread::after {
+        content: "";
+        position: absolute;
+        top: -4px;
+        width: 2px;
+        height: 10px;
+        background: #b06a00;
+      }
+      .cell .spread::before {
+        left: 0;
+      }
+      .cell .spread::after {
+        right: 0;
+      }
+      .cell .tip {
+        position: absolute;
+        z-index: 3;
+        bottom: calc(100% + 6px);
+        left: 0;
+        display: none;
+        padding: 7px 10px;
+        border-radius: 7px;
+        background: var(--ink);
+        color: var(--paper);
+        font: 400 13px/1.45 var(--sans);
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      .cell:hover .tip,
+      .cell:focus-visible .tip {
+        display: block;
+      }
+      .bench td:last-child .tip {
+        left: auto;
+        right: 0;
+      }
+      .pending {
+        color: var(--ink-2);
+        font-size: 13px;
+      }
+      .optabs {
+        display: none;
+      }
+
+      /* ---------- after the path ---------- */
+      .after {
+        margin-top: 44px;
+        padding-left: var(--spine);
+      }
+      .block {
+        border-top: 3px solid var(--ink);
+        padding: 22px 0 36px;
+      }
+      .block > * + * {
+        margin-top: 14px;
+      }
+      .command {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 14px 16px;
+        border-radius: 10px;
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .command code {
+        font: 700 19px/1.4 var(--mono);
+      }
+      .command .link,
+      .sample .link {
+        color: var(--paper);
+      }
+      .command :focus-visible,
+      .sample :focus-visible {
+        outline-color: var(--next);
+      }
+      .sample {
+        position: relative;
+        border-radius: 10px;
+        background: var(--ink);
+        color: #e8f4ef;
+      }
+      .sample pre {
+        overflow-x: auto;
+        padding: 16px;
+        font: 400 13.5px/1.7 var(--mono);
+      }
+      .sample pre span {
+        color: #9fcbbd;
+      }
+      .sample .link {
+        position: absolute;
+        top: 6px;
+        right: 12px;
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 26px;
+        font-weight: 700;
+      }
+      .links a {
+        padding: 6px 0;
+      }
+      table.vectors {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 15px;
+      }
+      .vectors th,
+      .vectors td {
+        text-align: left;
+        padding: 8px 12px 8px 0;
+        border-bottom: 1px solid var(--rule);
+        vertical-align: top;
+      }
+      .vectors thead th {
+        font-weight: 700;
+        border-bottom: 2px solid var(--ink);
+      }
+      .vectors tbody th {
+        font: 400 13px/1.6 var(--mono);
+        overflow-wrap: anywhere;
+      }
+      .vectors td {
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      .vectors .ok {
+        color: var(--valid);
+      }
+      .vectors .no {
+        color: var(--broken);
+      }
+      footer {
+        padding: 24px 0 90px var(--spine);
+        border-top: 1px solid var(--rule);
+        font-size: 15px;
+      }
+      footer p {
+        max-width: 42em;
+      }
+      footer p + p {
+        margin-top: 10px;
+        color: var(--ink-2);
+      }
+
+      /* The verdict follows you when you scroll away from it. */
+      .chip {
+        position: fixed;
+        z-index: 10;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 8px 8px 8px 18px;
+        border-radius: 12px;
+        color: #fff;
+        background: var(--broken);
+        white-space: nowrap;
+        box-shadow: 0 0 0 3px var(--paper);
+      }
+      .chip[data-status="valid"] {
+        background: var(--valid);
+      }
+      .chip[data-status="unchecked"] {
+        background: var(--ink);
+      }
+      .chip b {
+        font-size: 20px;
+      }
+      .chip .btn {
+        border-color: #fff;
+        min-height: 38px;
+      }
+      .chip .btn:hover {
+        background: rgba(255, 255, 255, 0.15);
+      }
+      .chip :focus-visible {
+        outline-color: #fff;
+      }
+
+      @media (max-width: 640px) {
+        :root {
+          --spine: 38px;
+          --rib: 14px;
+          --rib-a: 9px;
+          --rib-b: 5px;
+          --node: 28px;
+        }
+        .step.is-closed.is-done:not(.torn),
+        .step.is-locked {
+          --node: 22px;
+        }
+        body {
+          font-size: 16px;
+        }
+        .wrap {
+          padding: 0 12px;
+        }
+        header nav {
+          gap: 4px 16px;
+        }
+        .hero {
+          padding: 24px 0 16px;
+        }
+        .hero p {
+          font-size: 16px;
+        }
+        .seg {
+          gap: 2px;
+          margin-left: -8px;
+        }
+        .seg i[data-m="plain"] {
+          flex-basis: 6px;
+          margin: 0 4px;
+        }
+        .node {
+          left: calc(50% - var(--node) / 2 - 4px);
+          font-size: 14px;
+          border-width: 2.5px;
+        }
+        .step[data-step="4"] .seg.low i.torn,
+        .step[data-step="5"] .seg.in i.torn {
+          transform: translateX(7px);
+        }
+        .is-open .card {
+          padding: 30px 14px 20px;
+          border-radius: 12px;
+        }
+        .step.is-open {
+          --node-y: 48px;
+        }
+        h2 {
+          font-size: 20px;
+        }
+        .is-locked h2,
+        .is-closed h2 {
+          font-size: 17px;
+        }
+        .cols {
+          display: none;
+        }
+        .choice {
+          grid-template-columns: 20px minmax(0, 1fr) auto;
+          row-gap: 2px;
+          padding: 10px 8px;
+        }
+        .choice > input {
+          grid-row: span 2;
+        }
+        .choice .cat,
+        .choice .pk {
+          display: none;
+        }
+        .choice .sig {
+          text-align: right;
+        }
+        .choice .sizebar {
+          margin-left: auto;
+        }
+        .choice small.only-narrow {
+          display: block;
+        }
+        .use-row {
+          flex-wrap: wrap;
+        }
+        .modes {
+          display: flex;
+        }
+        .modes label {
+          flex: 1 1 auto;
+          text-align: center;
+        }
+        .modes label > span {
+          padding: 7px 10px;
+          font-size: 15px;
+          height: 100%;
+        }
+        .modes .wide {
+          display: none;
+        }
+        .verdict {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 18px;
+        }
+        .verdict svg {
+          width: 44px;
+          height: 44px;
+          grid-row: auto;
+          margin-bottom: 8px;
+        }
+        .verdict .why {
+          font-size: 15px;
+        }
+        .mlist li {
+          grid-template-columns: 12px minmax(0, 1fr) auto;
+        }
+        .mlist code {
+          grid-column: 2 / -1;
+        }
+        .both li {
+          grid-template-columns: minmax(0, 1fr) auto;
+          padding-left: 10px;
+        }
+        .both .len {
+          grid-row: 2;
+        }
+        .both .res {
+          grid-row: span 2;
+          grid-column: 2;
+          align-self: center;
+          min-width: 0;
+        }
+        .tamper {
+          padding: 10px;
+        }
+        .ends code {
+          font-size: 13px;
+        }
+        #tamper-actions {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
+        }
+        #tamper-actions .btn {
+          padding: 6px;
+          font-size: 15px;
+        }
+        .bits {
+          grid-template-columns: repeat(8, 17px);
+        }
+        .given {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+        .given dd {
+          margin-bottom: 8px;
+        }
+        .optabs {
+          display: flex;
+        }
+        .optabs label > span {
+          font-size: 14px;
+        }
+        .bench .op {
+          display: none;
+        }
+        .bench[data-show="sign"] .op-sign,
+        .bench[data-show="verify"] .op-verify,
+        .bench[data-show="keygen"] .op-keygen {
+          display: table-cell;
+        }
+        .bench tbody th {
+          width: 42%;
+        }
+        .bench td .tip {
+          left: auto;
+          right: 0;
+        }
+        .cell small {
+          display: block;
+          margin-left: 0;
+        }
+        .after {
+          padding-left: 0;
+        }
+        .command code {
+          font-size: 17px;
+        }
+        .sample pre {
+          font-size: 12px;
+          padding-top: 40px;
+        }
+        .vectors th,
+        .vectors td {
+          padding-right: 8px;
+        }
+        footer {
+          padding-left: 0;
+        }
+        .chip b {
+          font-size: 17px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      @media (forced-colors: active) {
+        .seg i {
+          border: 1px solid CanvasText;
+        }
+        .node,
+        .verdict {
+          border: 2px solid CanvasText;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <a class="wordmark" href="#top">ml-dsa</a>
+        <nav aria-label="Project">
+          <a href="#examples">Published examples</a>
+          <a href="#install">Install</a>
+          <a href="https://github.com/inkryptapp/ml-dsa">GitHub</a>
+        </nav>
+      </header>
+
+      <main id="top">
+        <div class="hero">
+          <h1>Sign something, then try to break it.</h1>
+          <p>
+            ML-DSA, the post-quantum signature of FIPS 204, from one ES module with no dependencies.
+            Nothing is sent anywhere, and keys are gone when you reload.
+          </p>
+        </div>
+        <noscript
+          ><p class="warn">This demo needs JavaScript to create keys and signatures.</p></noscript
+        >
+
+        <ol class="path" id="path" aria-label="Six steps">
+          <li class="step" data-step="1">
+            <div class="card">
+              <div class="head">
+                <div class="titles">
+                  <h2 id="t1">Choose a scheme</h2>
+                  <p class="sum"></p>
+                </div>
+                <button type="button" class="link toggle" aria-controls="p1"></button>
+              </div>
+              <div class="panel" id="p1">
+                <fieldset>
+                  <legend class="sr">Mode</legend>
+                  <div class="modes">
+                    <label
+                      ><input type="radio" name="mode" value="pure" checked /><span
+                        >ML-DSA alone</span
+                      ></label
+                    >
+                    <label
+                      ><input type="radio" name="mode" value="composite" /><span
+                        >Composite<span class="wide"> with ECDSA</span></span
+                      ></label
+                    >
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend class="sr">Scheme</legend>
+                  <div class="choices">
+                    <div class="cols" aria-hidden="true">
+                      <span></span><span>Scheme</span><span>NIST category</span
+                      ><span>Public key</span><span>Signature, bytes</span>
+                    </div>
+                    <div id="choices"></div>
+                  </div>
+                </fieldset>
+                <p class="warn" id="discard-warn" hidden>
+                  Choosing another scheme discards your key and signature. RFC 10073 forbids using a
+                  component key in two schemes, so no key can be carried over.
+                </p>
+                <div class="actions use-row">
+                  <button type="button" class="btn primary go" id="use"></button>
+                  <p class="note" id="mode-note"></p>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <li class="step" data-step="2">
+            <div class="card">
+              <div class="head">
+                <div class="titles">
+                  <h2 id="t2">Create a key pair</h2>
+                  <p class="sum"></p>
+                </div>
+                <button type="button" class="link toggle" aria-controls="p2"></button>
+              </div>
+              <div class="panel" id="p2">
+                <p class="note" id="discarded" hidden></p>
+                <div id="key-before">
+                  <p class="note">
+                    A new key pair is made here, in this tab. You can copy the public key. The
+                    private key stays hidden.
+                  </p>
+                  <div class="actions" style="margin-top: 16px">
+                    <button type="button" class="btn primary go" id="generate">
+                      Generate key pair
+                    </button>
+                  </div>
+                </div>
+                <div id="key-after" hidden>
+                  <div id="pk-view"></div>
+                  <p class="note" style="margin-top: 8px">
+                    The ribbon beside the steps now carries a pattern drawn from the bytes of this
+                    key.
+                  </p>
+                  <div class="secret" style="margin-top: 16px">
+                    <h3>Private key, hidden</h3>
+                    <div id="secret-pure">
+                      <p class="note">A 32-byte seed. Anyone who has it can sign as you.</p>
+                      <code class="seed" id="seed" hidden></code>
+                      <div class="actions" style="margin-top: 10px">
+                        <button
+                          type="button"
+                          class="btn"
+                          id="reveal"
+                          aria-controls="seed"
+                          aria-expanded="false"
+                        >
+                          Reveal the seed
+                        </button>
+                      </div>
+                    </div>
+                    <div id="secret-composite" hidden>
+                      <p class="note" id="secret-composite-note"></p>
+                    </div>
+                  </div>
+                  <div class="actions" style="margin-top: 16px">
+                    <button type="button" class="link" id="regenerate">Generate a new pair</button>
+                  </div>
+                </div>
+                <p class="error" id="key-error" role="alert" hidden></p>
+              </div>
+            </div>
+          </li>
+
+          <li class="step" data-step="3">
+            <div class="card">
+              <div class="head">
+                <div class="titles">
+                  <h2 id="t3">Sign a message</h2>
+                  <p class="sum"></p>
+                </div>
+                <button type="button" class="link toggle" aria-controls="p3"></button>
+              </div>
+              <div class="panel" id="p3">
+                <div>
+                  <div class="field-meta"><label class="field" for="msg">Message</label></div>
+                  <textarea id="msg" rows="2" spellcheck="false">Pay 10 EUR to Alice</textarea>
+                </div>
+                <div>
+                  <div class="field-meta">
+                    <label class="field" for="ctx">Context, optional</label
+                    ><span class="count" id="ctx-count"></span>
+                  </div>
+                  <input
+                    type="text"
+                    id="ctx"
+                    value="example.com payment v1"
+                    spellcheck="false"
+                    autocomplete="off"
+                    aria-describedby="ctx-help ctx-count"
+                  />
+                  <p class="note" id="ctx-help" style="margin-top: 6px">
+                    Binds the signature to one use. The limit is 255 bytes of UTF-8, not 255
+                    characters.
+                  </p>
+                </div>
+                <div class="actions">
+                  <button type="button" class="btn primary go" id="sign">Sign message</button>
+                </div>
+                <p class="error" id="sign-error" role="alert" hidden></p>
+                <p class="warn" id="unsigned" hidden>
+                  These fields changed after you signed. The signature below still covers the
+                  earlier text.
+                </p>
+                <div id="sig-after" hidden>
+                  <div id="sig-view"></div>
+                  <p class="note" id="sig-note" style="margin-top: 8px"></p>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <li class="step" data-step="4">
+            <div class="card">
+              <div class="head">
+                <div class="titles">
+                  <h2 id="t4">Verify the signature</h2>
+                  <p class="sum"></p>
+                </div>
+                <button type="button" class="link toggle" aria-controls="p4"></button>
+              </div>
+              <div class="panel" id="p4">
+                <div id="verify-before">
+                  <p class="note">The verifier gets four things, and no secret.</p>
+                  <dl class="given" id="given" style="margin-top: 12px"></dl>
+                  <div class="actions" style="margin-top: 16px">
+                    <button type="button" class="btn primary go" id="verify">
+                      Verify signature
+                    </button>
+                  </div>
+                </div>
+                <div id="verify-after" hidden>
+                  <div class="verdict" id="verdict" data-status="valid">
+                    <svg id="verdict-icon" viewBox="0 0 64 64" aria-hidden="true"></svg>
+                    <p class="word" id="verdict-word"></p>
+                    <p class="why" id="verdict-why"></p>
+                  </div>
+                  <div id="composite" hidden style="margin-top: 20px">
+                    <h3>Two signatures, and both must be valid</h3>
+                    <ul class="both" id="both" style="margin-top: 8px"></ul>
+                    <p class="note" style="margin-top: 8px">
+                      Key and signature are each two parts joined end to end, so a forger has to
+                      beat both algorithms. It is not strongly unforgeable: a valid signature can be
+                      turned into another valid one for the same message.
+                    </p>
+                    <h3 style="margin-top: 18px" id="mprime-title"></h3>
+                    <div class="mbar" id="mbar" aria-hidden="true"></div>
+                    <ul class="mkey" id="mkey"></ul>
+                    <details id="mprime-details">
+                      <summary>Show each part and the two hashes</summary>
+                      <ul class="mlist" id="mlist"></ul>
+                      <p class="note" id="mprime-note" style="margin-top: 10px"></p>
+                    </details>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <li class="step" data-step="5">
+            <div class="card">
+              <div class="head">
+                <div class="titles">
+                  <h2 id="t5">Break it</h2>
+                  <p class="sum"></p>
+                </div>
+                <button type="button" class="link toggle" aria-controls="p5"></button>
+              </div>
+              <div class="panel" id="p5">
+                <p class="note">
+                  Change anything the verifier receives. It checks again at once, and you can always
+                  undo.
+                </p>
+                <div class="actions" id="tamper-actions"></div>
+                <div id="probe-msg-wrap">
+                  <div class="field-meta">
+                    <label class="field" for="probe-msg">Message the verifier receives</label
+                    ><span class="flag" id="msg-flag" hidden>Changed since signing</span>
+                  </div>
+                  <textarea id="probe-msg" rows="2" spellcheck="false"></textarea>
+                </div>
+                <div id="probe-ctx-wrap">
+                  <div class="field-meta">
+                    <label class="field" for="probe-ctx">Context the verifier receives</label
+                    ><span
+                      ><span class="flag" id="ctx-flag" hidden>Changed since signing </span
+                      ><span class="count" id="probe-ctx-count"></span
+                    ></span>
+                  </div>
+                  <input type="text" id="probe-ctx" spellcheck="false" autocomplete="off" />
+                </div>
+                <div class="tamper">
+                  <div class="bytes-head">
+                    <h3>Signature the verifier receives</h3>
+                    <span class="size" id="probe-sig-size"></span>
+                  </div>
+                  <div class="fabric-wrap" id="probe-wrap">
+                    <canvas class="fabric" id="probe-fabric" role="img"></canvas>
+                  </div>
+                  <div class="bitview" id="bitview"></div>
+                </div>
+                <div class="onward actions">
+                  <button type="button" class="btn" id="to-measure">Measure the speed</button>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <li class="step" data-step="6">
+            <div class="card">
+              <div class="head">
+                <div class="titles">
+                  <h2 id="t6">Measure the speed</h2>
+                  <p class="sum"></p>
+                </div>
+                <button type="button" class="link toggle" aria-controls="p6"></button>
+              </div>
+              <div class="panel" id="p6">
+                <p class="note">
+                  Real key generation, signing and verification, about 1.5 seconds for each scheme.
+                </p>
+                <div class="actions">
+                  <button type="button" class="btn primary go" id="bench-one"></button>
+                  <button type="button" class="btn" id="bench-all">Measure all six</button>
+                  <button type="button" class="btn" id="bench-cancel" hidden>Cancel</button>
+                </div>
+                <div class="progress" id="progress" hidden>
+                  <div
+                    class="track"
+                    role="progressbar"
+                    id="bar"
+                    aria-label="Benchmark progress"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="0"
+                  >
+                    <div class="fill" id="fill"></div>
+                  </div>
+                  <p>
+                    <span id="progress-what"></span><span class="live" id="progress-live"></span>
+                  </p>
+                </div>
+                <p class="note" id="bench-status" hidden></p>
+                <div id="results" hidden>
+                  <fieldset class="optabs modes" id="optabs">
+                    <legend class="sr">Operation to compare</legend>
+                    <label
+                      ><input type="radio" name="op" value="sign" checked /><span
+                        >Signing</span
+                      ></label
+                    >
+                    <label
+                      ><input type="radio" name="op" value="verify" /><span
+                        >Verification</span
+                      ></label
+                    >
+                    <label
+                      ><input type="radio" name="op" value="keygen" /><span
+                        >Key generation</span
+                      ></label
+                    >
+                  </fieldset>
+                  <table class="bench" id="bench" data-show="sign">
+                    <caption class="sr">
+                      Operations per second and median time for each scheme
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Scheme</th>
+                        <th scope="col" class="op op-keygen">
+                          Key generation<small>per second</small>
+                        </th>
+                        <th scope="col" class="op op-sign">Signing<small>per second</small></th>
+                        <th scope="col" class="op op-verify">
+                          Verification<small>per second</small>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody id="bench-rows"></tbody>
+                  </table>
+                  <p class="note" style="margin-top: 12px">
+                    These numbers come from this browser on this device. Each is the median of nine
+                    batches on the main thread, with a 1 KiB message. Longer bars are faster, and
+                    each column has its own scale. The amber line spans the middle half of the
+                    batches. Signing time varies because ML-DSA signing is randomized.
+                  </p>
+                </div>
+                <div class="actions onward" id="bench-onward" hidden>
+                  <button type="button" class="btn primary" id="to-install">Get the package</button>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ol>
+
+        <div class="after">
+          <section class="block" id="examples" aria-labelledby="examples-title">
+            <h2 id="examples-title">Check the published examples</h2>
+            <p class="note">
+              RFC 10073 Appendix E publishes six composite signatures, two for each scheme. Verify
+              them with the code on this page.
+            </p>
+            <div class="actions">
+              <button type="button" class="btn" id="vectors">Verify the six examples</button>
+            </div>
+            <p id="vectors-summary" hidden></p>
+            <table class="vectors" id="vectors-table" hidden>
+              <thead>
+                <tr>
+                  <th scope="col">RFC 10073 example</th>
+                  <th scope="col">Empty context</th>
+                  <th scope="col">With context</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </section>
+
+          <section class="block" id="install" aria-labelledby="install-title">
+            <h2 id="install-title">Use it in your code</h2>
+            <div class="command">
+              <code>npm install ml-dsa</code
+              ><button type="button" class="link" id="copy-install">Copy command</button>
+            </div>
+            <div class="sample">
+              <button type="button" class="link" id="copy-code">Copy code</button>
+              <pre tabindex="0" aria-label="Code sample"><code id="code"></code></pre>
+            </div>
+            <p class="note" id="code-note"></p>
+            <nav class="links" aria-label="Sources">
+              <a href="https://github.com/inkryptapp/ml-dsa">Repository on GitHub</a>
+              <a href="https://www.rfc-editor.org/rfc/rfc10073.html">RFC 10073</a>
+              <a href="https://csrc.nist.gov/pubs/fips/204/final">FIPS 204</a>
+            </nav>
+          </section>
+        </div>
+      </main>
+
+      <footer>
+        <p>
+          An independent WebAssembly build of mldsa-native, maintained by inkryptapp. This package
+          is neither published nor endorsed by NIST or pq-code-package.
+        </p>
+        <p>
+          Everything runs in this page and nothing is sent anywhere. Keys disappear on reload. For a
+          composite, the package supplies only the ML-DSA part; the rest is code of this demo, with
+          the browser's WebCrypto.
+        </p>
+      </footer>
+    </div>
+
+    <div class="chip" id="chip" hidden>
+      <b id="chip-word"></b>
+      <button type="button" class="btn" id="chip-undo">Undo changes</button>
+    </div>
+    <p class="sr" id="say" aria-live="polite" aria-atomic="true"></p>
+
+    <script src="../../core.js"></script>
+    <script>
+      (() => {
+        "use strict";
+        const $ = (selector, root = document) => root.querySelector(selector);
+        const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+        if (typeof Demo === "undefined") {
+          $("#path").innerHTML =
+            '<li class="warn">The demo code did not load. Open this page from the folder that also holds core.js.</li>';
+          return;
+        }
+
+        const utf8 = Demo.utf8;
+        const num = (value) => value.toLocaleString("en-US");
+        const bytesWord = (value) => `${num(value)} ${value === 1 ? "byte" : "bytes"}`;
+        const suiteOf = (id) => Demo.suites.find((suite) => suite.id === id);
+        const mlDsaName = (suite) => suite.name.split(" + ")[0];
+        const ecdsaName = (suite) => suite.name.split(" + ")[1];
+        const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+        const TONES = {
+          a: ["#10292c", "#2e6a66", "#7fb2a4", "#dcefe8"],
+          b: ["#3d1a40", "#6a356d", "#b080b2", "#efdcf0"],
+          bad: ["#5a0a16", "#a3172b", "#df7885", "#fbd9dd"],
+        };
+        // The same four steps with less contrast, for the large swatches.
+        const CLOTH = {
+          a: ["#1f4a49", "#3d756d", "#77a99d", "#b7d8ce"],
+          b: ["#57285a", "#7e4a81", "#ab80ad", "#d9bfda"],
+        };
+        const HINTS = [
+          "",
+          "A public key to copy and a private key that stays hidden.",
+          "Your words, bound to a context.",
+          "A public check that needs no secret.",
+          "Change one bit and watch it fail.",
+          "Operations per second on this device.",
+        ];
+        const ICONS = {
+          check:
+            '<path d="M4 13l5 5L20 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>',
+          cross:
+            '<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>',
+        };
+        const VERDICT_ICONS = {
+          valid:
+            '<circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="5"/><path d="M19 33l9 9 18-19" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
+          invalid:
+            '<path d="M21 4h22l17 17v22L43 60H21L4 43V21z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M21 21l22 22M43 21L21 43" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>',
+          unchecked:
+            '<circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="8 7"/><path d="M32 18v18M32 45v1" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>',
+        };
+
+        const state = {
+          suiteId: "mldsa87",
+          pickId: "mldsa87",
+          mode: "pure",
+          chosen: false,
+          pair: null,
+          signed: null, // { message, context, signature }: the strings and bytes that were signed
+          probe: null, // { message, context, flips: { a, b } }: what the verifier receives now
+          verdict: null, // { status, mlDsa, ecdsa, representative }
+          wentOn: false,
+          everBroke: false,
+          results: new Map(),
+          pending: [],
+        };
+        let open = new Set([1]);
+        let epoch = 0; // Invalidates async work when the scheme or the key changes.
+        let verifyRun = 0;
+
+        const steps = $$(".step");
+        const stepEl = (n) => steps[n - 1];
+
+        for (const step of steps) {
+          const seg = (name) =>
+            `<span class="seg ${name}"><i class="a"></i><i class="b"></i></span>`;
+          step.insertAdjacentHTML(
+            "afterbegin",
+            `<div class="spine" aria-hidden="true">${seg("in")}${seg("out")}${seg("low")}<span class="node"></span></div>`,
+          );
+        }
+
+        function say(text) {
+          const region = $("#say");
+          region.textContent = "";
+          setTimeout(() => (region.textContent = text), 40);
+        }
+
+        /* ---------- where the visitor is ---------- */
+
+        const reach = () =>
+          !state.chosen ? 1 : !state.pair ? 2 : !state.signed ? 3 : !state.probe ? 4 : 6;
+        function done(n) {
+          const measured = state.results.size > 0;
+          return [
+            state.chosen,
+            !!state.pair,
+            !!state.signed,
+            !!state.probe,
+            !!state.probe && (state.wentOn || measured),
+            !!state.probe && measured,
+          ][n - 1];
+        }
+        function currentStep() {
+          for (let n = 1; n <= 6; n++) {
+            if (!done(n)) {
+              return Math.min(n, reach());
+            }
+          }
+          return 0;
+        }
+
+        function changes() {
+          const { probe, signed } = state;
+          if (!probe) {
+            return [];
+          }
+          const list = [];
+          if (probe.message !== signed.message) {
+            list.push("message");
+          }
+          if (probe.context !== signed.context) {
+            list.push("context");
+          }
+          if (probe.flips.a) {
+            list.push("flipA");
+          }
+          if (probe.flips.b) {
+            list.push("flipB");
+          }
+          return list;
+        }
+
+        function probeSignature() {
+          let signature = state.signed.signature;
+          for (const flip of Object.values(state.probe.flips)) {
+            if (flip) {
+              signature = Demo.flipBit(signature, flip.byte, flip.bit);
+            }
+          }
+          return signature;
+        }
+
+        function summary(n) {
+          const suite = suiteOf(state.suiteId);
+          if (n > reach()) {
+            return HINTS[n - 1];
+          }
+          switch (n) {
+            case 1:
+              return `${suite.name}, NIST category ${suite.category}`;
+            case 2:
+              return state.pair
+                ? `Public key ${num(state.pair.publicKey.length)} bytes, private key hidden`
+                : "Not created yet";
+            case 3: {
+              if (!state.signed) {
+                return "Not signed yet";
+              }
+              const text = state.signed.message;
+              const short = text.length > 30 ? `${text.slice(0, 29)}…` : text;
+              return `“${short}” signed, ${num(state.signed.signature.length)} bytes`;
+            }
+            case 4:
+              if (!state.probe) {
+                return "Not verified yet";
+              }
+              return (
+                {
+                  valid: "The verifier says valid",
+                  invalid: "The verifier says not valid",
+                  unchecked: "Not checked",
+                }[state.verdict?.status] ?? ""
+              );
+            case 5:
+              if (changes().length) {
+                return "Your changes are still in place";
+              }
+              return state.everBroke ? "You broke it, then restored it" : "Not tried";
+            default:
+              return state.results.size
+                ? `${state.results.size} of 6 schemes measured`
+                : "Operations per second on this device";
+          }
+        }
+
+        function render() {
+          const current = currentStep();
+          const reached = reach();
+          const invalid = state.verdict?.status === "invalid" && !!state.probe;
+
+          steps.forEach((step, index) => {
+            const n = index + 1;
+            const locked = n > reached;
+            const isOpen = !locked && open.has(n);
+            const torn = n === 4 && invalid;
+            step.classList.toggle("is-locked", locked);
+            step.classList.toggle("is-open", isOpen);
+            step.classList.toggle("is-closed", !locked && !isOpen);
+            step.classList.toggle("is-current", n === current);
+            step.classList.toggle("is-next", n === current || (current === 0 && n === 6));
+            step.classList.toggle("is-done", !locked && done(n) && n !== current);
+            step.classList.toggle("torn", torn);
+            if (n === current) {
+              step.setAttribute("aria-current", "step");
+            } else {
+              step.removeAttribute("aria-current");
+            }
+
+            $(".node", step).innerHTML = torn
+              ? `<svg viewBox="0 0 24 24">${ICONS.cross}</svg>`
+              : !locked && done(n) && n !== current
+                ? `<svg viewBox="0 0 24 24">${ICONS.check}</svg>`
+                : String(n);
+            $(".sum", step).textContent = summary(n);
+
+            const toggle = $(".toggle", step);
+            // The step in front of you needs no button to fold itself away.
+            toggle.hidden = locked || (isOpen && n === current);
+            toggle.textContent = isOpen ? "Close" : n === 1 ? "Change" : "Open";
+            toggle.setAttribute("aria-expanded", String(isOpen));
+            toggle.setAttribute(
+              "aria-label",
+              `${toggle.textContent}: ${$("h2", step).textContent}`,
+            );
+          });
+
+          renderRibbon();
+          renderChip();
+        }
+
+        function renderRibbon() {
+          const composite = suiteOf(state.suiteId).mode === "composite";
+          const verdict = state.probe ? state.verdict : null;
+          const torn = {
+            a: verdict?.status === "invalid" && !verdict.mlDsa,
+            b: composite && verdict?.status === "invalid" && !verdict.ecdsa,
+          };
+          // edges[n] is the stretch of ribbon from step n to step n + 1.
+          const edges = [
+            null,
+            state.chosen ? "plain" : "ahead",
+            state.pair ? "key" : "ahead",
+            state.signed ? "sig" : "ahead",
+            state.probe ? "sig" : "ahead",
+            state.probe && (state.wentOn || state.results.size) ? "plain" : "ahead",
+          ];
+          steps.forEach((step, index) => {
+            const n = index + 1;
+            for (const name of ["in", "out", "low"]) {
+              const seg = $(`.seg.${name}`, step);
+              const material = (name === "in" ? edges[n - 1] : edges[n]) ?? "ahead";
+              seg.classList.toggle(
+                "split",
+                composite && (material === "key" || material === "sig"),
+              );
+              for (const strand of ["a", "b"]) {
+                const tear =
+                  torn[strand] && ((n === 4 && name !== "in") || (n === 5 && name === "in"));
+                const el = $(`i.${strand}`, seg);
+                el.classList.toggle("torn", !!tear);
+                el.dataset.m = tear && !(n === 4 && name === "out") ? "bad" : material;
+              }
+            }
+          });
+        }
+
+        /* ---------- moving on ---------- */
+
+        function advance(next, anchor, selector = ".go") {
+          render();
+          redrawAll();
+          requestAnimationFrame(() => {
+            const target = $(selector, stepEl(next)) ?? $(".go", stepEl(next));
+            const box = target?.getBoundingClientRect();
+            const top = stepEl(anchor).getBoundingClientRect().top;
+            if (!box || box.bottom > innerHeight - 24 || top < 0) {
+              scrollTo({
+                top: top + scrollY - 8,
+                behavior: reducedMotion.matches ? "auto" : "smooth",
+              });
+            }
+            target?.focus({ preventScroll: true });
+          });
+        }
+
+        for (const step of steps) {
+          $(".toggle", step).addEventListener("click", () => {
+            const n = Number(step.dataset.step);
+            if (open.has(n)) {
+              open.delete(n);
+            } else {
+              open.add(n);
+              if (n === 6) {
+                state.wentOn = true;
+              }
+            }
+            render();
+            redrawAll();
+          });
+        }
+
+        /* ---------- copy ---------- */
+
+        async function copyText(text) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch {
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.style.cssText = "position:fixed;opacity:0;top:0;left:0";
+            document.body.append(area);
+            const previous = document.activeElement;
+            area.select();
+            const copied = document.execCommand("copy");
+            area.remove();
+            previous?.focus({ preventScroll: true });
+            return copied;
+          }
+        }
+
+        async function copyFrom(button, text, what) {
+          const label = button.dataset.label ?? (button.dataset.label = button.textContent);
+          const copied = await copyText(text);
+          button.textContent = copied ? "Copied" : "Copy failed";
+          say(copied ? `${what} copied` : `${what} could not be copied`);
+          clearTimeout(button.timer);
+          button.timer = setTimeout(() => (button.textContent = label), 1600);
+        }
+
+        /* ---------- byte views ---------- */
+
+        const fabrics = new Map(); // canvas -> { bytes, split, flips }
+
+        // One cell for each byte, filled down and then across, so that the position along the width is the
+        // position in the byte string.
+        function drawFabric(canvas) {
+          const view = fabrics.get(canvas);
+          const width = canvas.clientWidth;
+          const height = canvas.clientHeight;
+          if (!view || !width) {
+            return;
+          }
+          const { bytes, split, flips = [] } = view;
+          const ratio = Math.min(devicePixelRatio || 1, 3);
+          canvas.width = Math.round(width * ratio);
+          canvas.height = Math.round(height * ratio);
+          const g = canvas.getContext("2d");
+          const rows = Math.max(4, Math.round(height / Math.sqrt((width * height) / bytes.length)));
+          const columns = Math.ceil(bytes.length / rows);
+          const cellWidth = canvas.width / columns;
+          const cellHeight = canvas.height / rows;
+          view.grid = { rows, columns };
+          const gutter = ratio * 0.5;
+          const rect = (index) => {
+            const column = Math.floor(index / rows);
+            const x = Math.round(column * cellWidth);
+            const y = Math.round((index % rows) * cellHeight);
+            return [
+              x,
+              y,
+              Math.round((column + 1) * cellWidth) - x,
+              Math.round(((index % rows) + 1) * cellHeight) - y,
+            ];
+          };
+          for (let index = 0; index < bytes.length; index++) {
+            const [x, y, w, h] = rect(index);
+            const tones = split !== undefined && index >= split ? CLOTH.b : CLOTH.a;
+            g.fillStyle = tones[bytes[index] >> 6];
+            g.fillRect(x, y, Math.max(1, w - gutter), Math.max(1, h - gutter));
+          }
+          if (split !== undefined && split < bytes.length) {
+            const x = Math.round((split / rows) * cellWidth);
+            g.clearRect(x - 1.5 * ratio, 0, 3 * ratio, canvas.height);
+          }
+          for (const index of flips) {
+            const column = Math.floor(index / rows);
+            const x = (column + 0.5) * cellWidth;
+            g.fillStyle = "#a3172b";
+            g.fillRect(x - 2 * ratio, 0, 4 * ratio, canvas.height);
+          }
+        }
+
+        const resize = new ResizeObserver((entries) =>
+          entries.forEach((entry) => drawFabric(entry.target)),
+        );
+        resize.observe($("#probe-fabric"));
+        const redrawAll = () =>
+          requestAnimationFrame(() => fabrics.forEach((_, canvas) => drawFabric(canvas)));
+
+        const hexGroups = (bytes) => Demo.toHex(bytes).replace(/(.{4})(?=.)/g, "$1 ");
+
+        function dumpHtml(bytes, split, secondName) {
+          const perRow = matchMedia("(max-width: 640px)").matches ? 8 : 16;
+          const lines = (from, to) => {
+            let html = "";
+            for (let offset = from; offset < to; offset += perRow) {
+              const row = Demo.toHex(bytes.subarray(offset, Math.min(offset + perRow, to)));
+              html += `<em>${String(offset).padStart(4, "0")}</em>  ${row.replace(/(.{8})(?=.)/g, "$1 ")}\n`;
+            }
+            return html;
+          };
+          return split === undefined
+            ? lines(0, bytes.length)
+            : `${lines(0, split)}<strong>${secondName} part from byte ${num(split)}</strong>${lines(split, bytes.length)}`;
+        }
+
+        function bytesView(container, { kind, bytes, split, suite, sizeNote = "" }) {
+          const composite = split !== undefined;
+          const lower = kind.toLowerCase();
+          container.innerHTML = `
+      <div class="bytes-head"><h3>${kind}</h3><span class="size">${bytesWord(bytes.length)}${sizeNote}</span></div>
+      <canvas class="fabric" role="img" aria-label="${kind} drawn as one cell for each of its ${num(bytes.length)} bytes"></canvas>
+      ${composite ? `<div class="parts-legend"><span>${mlDsaName(suite)} part, ${bytesWord(split)}</span><span class="second">${ecdsaName(suite)} part, ${bytesWord(bytes.length - split)}</span></div>` : ""}
+      <div class="ends">
+        <code>${hexGroups(bytes.subarray(0, 6))} … ${hexGroups(bytes.subarray(-6))}</code>
+        <div class="actions">
+          <button type="button" class="link" data-copy="hex" aria-label="Copy the ${lower} as hex">Copy hex</button>
+          <button type="button" class="link" data-copy="base64" aria-label="Copy the ${lower} as Base64">Copy Base64</button>
+        </div>
+      </div>
+      <details><summary>Read the bytes</summary><div class="dump" tabindex="0" role="region" aria-label="${kind} in hex with byte offsets"></div></details>`;
+          const canvas = $("canvas", container);
+          for (const old of fabrics.keys()) {
+            if (!old.isConnected) {
+              fabrics.delete(old);
+            }
+          }
+          fabrics.set(canvas, { bytes, split });
+          resize.observe(canvas);
+          for (const button of $$("[data-copy]", container)) {
+            const hex = button.dataset.copy === "hex";
+            button.addEventListener("click", () =>
+              copyFrom(
+                button,
+                hex ? Demo.toHex(bytes) : Demo.toBase64(bytes),
+                `${kind} as ${hex ? "hex" : "Base64"}`,
+              ),
+            );
+          }
+          $("details", container).addEventListener("toggle", (event) => {
+            if (event.target.open) {
+              $(".dump", container).innerHTML = dumpHtml(
+                bytes,
+                split,
+                composite ? ecdsaName(suite) : "",
+              );
+            }
+          });
+        }
+
+        function setWeave(kind, bytes, split) {
+          const weave = (part, tones) => {
+            const canvas = document.createElement("canvas");
+            canvas.width = 1;
+            canvas.height = 256;
+            const g = canvas.getContext("2d");
+            for (let y = 0; y < 256; y++) {
+              g.fillStyle = tones[part[y % part.length] >> 6];
+              g.fillRect(0, y, 1, 1);
+            }
+            return `url(${canvas.toDataURL()})`;
+          };
+          const first = split === undefined ? bytes : bytes.subarray(0, split);
+          const second = split === undefined ? bytes : bytes.subarray(split);
+          const style = $("#path").style;
+          style.setProperty(`--w-${kind}-a`, weave(first, TONES.a));
+          style.setProperty(`--w-${kind}-b`, weave(second, TONES.b));
+          if (kind === "sig") {
+            style.setProperty("--w-bad-a", weave(first, TONES.bad));
+            style.setProperty("--w-bad-b", weave(second, TONES.bad));
+          }
+        }
+
+        const splitOf = (suite, parts) => (suite.mode === "composite" ? parts[0].end : undefined);
+
+        /* ---------- step 1: choose ---------- */
+
+        function renderChoices() {
+          const suites = Demo.suites.filter((suite) => suite.mode === state.mode);
+          const longest = Math.max(...Demo.suites.map((suite) => suite.signatureBytes));
+          $("#choices").innerHTML = suites
+            .map((suite) => {
+              const composite = suite.mode === "composite";
+              const upTo = composite ? "up to " : "";
+              return `<label class="choice">
+          <input type="radio" name="suite" value="${suite.id}" ${suite.id === state.pickId ? "checked" : ""}>
+          <span><b>${suite.name}</b>${composite ? `<small>RFC 10073: ${suite.recommendedFor === "NIST level 5" ? "where only NIST level 5 is allowed" : `for ${suite.recommendedFor.toLowerCase()}`}</small>` : ""}<small class="only-narrow">Category ${suite.category}, key ${num(suite.publicKeyBytes)} bytes</small></span>
+          <span class="num cat"><span class="sr">NIST category </span>${suite.category}</span>
+          <span class="num pk"><span class="sr">public key bytes </span>${num(suite.publicKeyBytes)}</span>
+          <span class="num sig"><span class="sr">signature bytes </span>${upTo}${num(suite.signatureBytes)}<span class="sizebar ${composite ? "two" : ""}" style="width:${((suite.signatureBytes / longest) * 100).toFixed(1)}%"></span></span>
+        </label>`;
+            })
+            .join("");
+          $("#mode-note").textContent =
+            state.mode === "pure"
+              ? "The FIPS 204 signature on its own. A higher category is stronger and larger."
+              : "Two signatures joined as RFC 10073 describes. This package supplies the ML-DSA part; the demo adds the rest with WebCrypto.";
+          renderUse();
+        }
+
+        function renderUse() {
+          $("#use").textContent = `Use ${suiteOf(state.pickId).name}`;
+          $("#discard-warn").hidden = !(state.pair && state.pickId !== state.suiteId);
+        }
+
+        for (const radio of $$('input[name="mode"]')) {
+          radio.addEventListener("change", () => {
+            state.mode = radio.value;
+            const current = suiteOf(state.suiteId);
+            state.pickId =
+              current.mode === state.mode
+                ? current.id
+                : state.mode === "pure"
+                  ? "mldsa87"
+                  : "mldsa65-ecdsa-p256";
+            renderChoices();
+          });
+        }
+        $("#choices").addEventListener("change", (event) => {
+          state.pickId = event.target.value;
+          renderUse();
+        });
+
+        function discardFrom(level) {
+          epoch += 1;
+          verifyRun += 1;
+          // Without a signature the measuring step is locked, and its Cancel button with it.
+          controller?.abort();
+          if (level === "key") {
+            state.pair = null;
+            $("#key-before").hidden = false;
+            $("#key-after").hidden = true;
+            hideSeed();
+          }
+          state.signed = null;
+          state.probe = null;
+          state.verdict = null;
+          state.wentOn = false;
+          state.everBroke = false;
+          $("#sig-after").hidden = true;
+          $("#unsigned").hidden = true;
+          $("#verify-before").hidden = false;
+          $("#verify-after").hidden = true;
+          $("#sign").textContent = "Sign message";
+          $("#sign").classList.add("primary");
+        }
+
+        $("#use").addEventListener("click", () => {
+          const changed = state.pickId !== state.suiteId;
+          const hadKey = !!state.pair;
+          const hadSignature = !!state.signed;
+          if (changed) {
+            discardFrom("key");
+            state.suiteId = state.pickId;
+            const note = $("#discarded");
+            note.hidden = !hadKey;
+            note.textContent = hadKey
+              ? `The earlier key${hadSignature ? " and signature were" : " was"} discarded with the scheme. RFC 10073 forbids using a component key in two schemes.`
+              : "";
+            say(hadKey ? note.textContent : `${suiteOf(state.suiteId).name} chosen`);
+            renderCode();
+            renderBenchButtons();
+            renderBench();
+          }
+          state.chosen = true;
+          $("#discard-warn").hidden = true;
+          const next = state.pair ? Math.max(2, currentStep()) : 2;
+          open = new Set([next]);
+          advance(next, 1);
+        });
+
+        /* ---------- step 2: key ---------- */
+
+        function hideSeed() {
+          $("#seed").hidden = true;
+          $("#seed").textContent = "";
+          $("#reveal").textContent = "Reveal the seed";
+          $("#reveal").setAttribute("aria-expanded", "false");
+        }
+
+        $("#reveal").addEventListener("click", () => {
+          if (!$("#seed").hidden) {
+            return hideSeed();
+          }
+          $("#seed").textContent = hexGroups(Demo.revealSeed(state.pair));
+          $("#seed").hidden = false;
+          $("#reveal").textContent = "Hide the seed";
+          $("#reveal").setAttribute("aria-expanded", "true");
+        });
+
+        async function generate(button) {
+          const run = ++epoch;
+          const suite = suiteOf(state.suiteId);
+          button.disabled = true;
+          $("#key-error").hidden = true;
+          try {
+            const pair = await Demo.generateKey(suite.id);
+            if (run !== epoch) {
+              return;
+            }
+            discardFrom("signature");
+            state.pair = pair;
+            renderUse();
+            const split = splitOf(suite, pair.publicKeyParts);
+            setWeave("key", pair.publicKey, split);
+            $("#key-before").hidden = true;
+            $("#key-after").hidden = false;
+            hideSeed();
+            bytesView($("#pk-view"), { kind: "Public key", bytes: pair.publicKey, split, suite });
+            const composite = suite.mode === "composite";
+            $("#secret-pure").hidden = composite;
+            $("#secret-composite").hidden = !composite;
+            if (composite) {
+              $("#secret-composite-note").textContent =
+                `An ${mlDsaName(suite)} seed and an ${ecdsaName(suite)} key. The browser holds the ECDSA key and does not let any script export it.`;
+            }
+            open = new Set([2, 3]);
+            say(
+              `Key pair created. Public key ${num(pair.publicKey.length)} bytes. Next, sign a message.`,
+            );
+            advance(3, 2);
+          } catch (error) {
+            $("#key-error").textContent =
+              `No key was created: ${error.message}. Reload the page and try again.`;
+            $("#key-error").hidden = false;
+          } finally {
+            button.disabled = false;
+          }
+        }
+        $("#generate").addEventListener("click", (event) => generate(event.currentTarget));
+        $("#regenerate").addEventListener("click", (event) => generate(event.currentTarget));
+
+        /* ---------- step 3: sign ---------- */
+
+        function countContext(input, output) {
+          const length = utf8(input.value).length;
+          output.textContent = `${num(length)} of 255 bytes`;
+          output.classList.toggle("over", length > 255);
+          return length;
+        }
+
+        function checkUnsigned() {
+          const { signed } = state;
+          const stale =
+            !!signed && ($("#msg").value !== signed.message || $("#ctx").value !== signed.context);
+          $("#unsigned").hidden = !stale;
+        }
+
+        function checkSignable() {
+          const length = countContext($("#ctx"), $("#ctx-count"));
+          const over = length > 255;
+          $("#sign").disabled = over;
+          $("#ctx").setAttribute("aria-invalid", String(over));
+          $("#sign-error").hidden = !over;
+          $("#sign-error").textContent = over
+            ? `The context is ${num(length)} bytes. Shorten it to 255 or fewer to sign.`
+            : "";
+        }
+        $("#ctx").addEventListener("input", checkSignable);
+        $("#ctx").addEventListener("input", checkUnsigned);
+        $("#msg").addEventListener("input", checkUnsigned);
+
+        $("#sign").addEventListener("click", async () => {
+          const run = epoch;
+          const button = $("#sign");
+          const suite = suiteOf(state.suiteId);
+          const message = $("#msg").value;
+          const context = $("#ctx").value;
+          button.disabled = true;
+          $("#sign-error").hidden = true;
+          try {
+            const { signature, parts } = await Demo.sign(state.pair, utf8(message), utf8(context));
+            if (run !== epoch) {
+              return;
+            }
+            discardFrom("signature");
+            state.signed = { message, context, signature };
+            checkUnsigned();
+            const split = splitOf(suite, parts);
+            setWeave("sig", signature, split);
+            $("#sig-after").hidden = false;
+            bytesView($("#sig-view"), { kind: "Signature", bytes: signature, split, suite });
+            $("#sig-note").textContent =
+              "Signing is randomized: sign the same message again and you get different bytes. The ribbon carries this signature from here." +
+              (split === undefined
+                ? ""
+                : " The ECDSA part is DER encoded, so its length varies by a few bytes.");
+            button.textContent = "Sign again";
+            button.classList.remove("primary");
+            renderGiven();
+            open = new Set([3, 4]);
+            say(`Signed. Signature ${num(signature.length)} bytes. Next, verify it.`);
+            advance(4, 3);
+          } catch (error) {
+            $("#sign-error").textContent = `Not signed: ${error.message}.`;
+            $("#sign-error").hidden = false;
+          } finally {
+            button.disabled = utf8($("#ctx").value).length > 255;
+          }
+        });
+
+        /* ---------- step 4: verify ---------- */
+
+        function renderGiven() {
+          const { signed, pair } = state;
+          const quote = (text) =>
+            text ? `“${text.length > 60 ? `${text.slice(0, 59)}…` : text}”, ` : "empty, ";
+          const rows = [
+            ["Public key", bytesWord(pair.publicKey.length)],
+            ["Message", quote(signed.message) + bytesWord(utf8(signed.message).length)],
+            ["Context", quote(signed.context) + bytesWord(utf8(signed.context).length)],
+            ["Signature", bytesWord(signed.signature.length)],
+          ];
+          const list = $("#given");
+          list.textContent = "";
+          for (const [term, value] of rows) {
+            const dt = document.createElement("dt");
+            const dd = document.createElement("dd");
+            dt.textContent = term;
+            dd.textContent = value;
+            list.append(dt, dd);
+          }
+        }
+
+        async function runVerify() {
+          const run = ++verifyRun;
+          const suite = suiteOf(state.suiteId);
+          const input = {
+            suiteId: suite.id,
+            publicKey: state.pair.publicKey,
+            message: utf8(state.probe.message),
+            context: utf8(state.probe.context),
+            signature: probeSignature(),
+          };
+          let verdict;
+          try {
+            const { valid } = await Demo.verify(input);
+            const explained = await Demo.explain(input);
+            verdict = {
+              status: valid ? "valid" : "invalid",
+              mlDsa: explained ? explained.components.mlDsa : valid,
+              ecdsa: explained ? explained.components.ecdsa : valid,
+              representative: explained?.representative,
+            };
+          } catch (error) {
+            // An exception is not an answer about the signature.
+            const long = input.context.length > 255;
+            verdict = {
+              status: "unchecked",
+              reason: long
+                ? `The context is ${num(input.context.length)} bytes and the limit is 255, so the verifier gives no answer at all.`
+                : `The check could not run: ${error.message}.`,
+            };
+          }
+          if (run !== verifyRun) {
+            return false;
+          }
+          const before = state.verdict?.status;
+          state.verdict = verdict;
+          if (verdict.status === "invalid") {
+            state.everBroke = true;
+          }
+          renderVerdict(before);
+          render();
+          return true;
+        }
+
+        function reasonText() {
+          const { verdict } = state;
+          const list = changes();
+          if (verdict.status === "unchecked") {
+            return verdict.reason;
+          }
+          if (verdict.status === "valid") {
+            return state.everBroke && !list.length
+              ? "Restored. The signature matches this public key, message and context again."
+              : "The signature matches this public key, message and context.";
+          }
+          const phrases = [];
+          const edited = ["message", "context"].filter((name) => list.includes(name));
+          if (edited.length) {
+            phrases.push(`changed the ${edited.join(" and the ")}`);
+          }
+          if (list.includes("flipA") || list.includes("flipB")) {
+            phrases.push(
+              list.includes("flipA") && list.includes("flipB")
+                ? "flipped a bit in each part of the signature"
+                : "flipped one bit of the signature",
+            );
+          }
+          const one =
+            suiteOf(state.suiteId).mode === "composite" && verdict.mlDsa !== verdict.ecdsa;
+          return `You ${phrases.join(" and ")}, so ${one ? `the ${verdict.mlDsa ? "ECDSA" : "ML-DSA"} part no longer matches. One failed part is enough` : "the signature no longer matches"}.`;
+        }
+
+        function renderVerdict(before) {
+          const { verdict } = state;
+          const box = $("#verdict");
+          const word = { valid: "Valid", invalid: "Not valid", unchecked: "Not checked" }[
+            verdict.status
+          ];
+          box.dataset.status = verdict.status;
+          $("#verdict-icon").innerHTML = VERDICT_ICONS[verdict.status];
+          $("#verdict-word").textContent = word;
+          $("#verdict-why").textContent = reasonText();
+          if (before !== verdict.status) {
+            say(`${word}. ${reasonText()}`);
+            if (verdict.status === "invalid") {
+              box.classList.remove("jolt");
+              void box.offsetWidth;
+              box.classList.add("jolt");
+            }
+          }
+          renderComposite();
+        }
+
+        function renderComposite() {
+          const suite = suiteOf(state.suiteId);
+          const { verdict } = state;
+          const composite = suite.mode === "composite";
+          $("#composite").hidden = !composite || !verdict.representative;
+          if (!composite || !verdict.representative) {
+            return;
+          }
+          const signature = probeSignature();
+          const rows = [
+            [`${mlDsaName(suite)} part`, suite.mlDsaSignatureBytes, verdict.mlDsa],
+            [
+              `${ecdsaName(suite)} part`,
+              signature.length - suite.mlDsaSignatureBytes,
+              verdict.ecdsa,
+            ],
+          ];
+          $("#both").innerHTML = rows
+            .map(
+              ([name, length, ok]) =>
+                `<li><span>${name}</span><span class="num len">${bytesWord(length)}</span><span class="res ${ok ? "ok" : "no"}">${ok ? "✓ Valid" : "✕ Not valid"}</span></li>`,
+            )
+            .join("");
+
+          const { bytes, parts } = verdict.representative;
+          $("#mprime-title").textContent =
+            `Both parts sign the same M′, ${bytesWord(bytes.length)}`;
+          $("#mbar").innerHTML = parts
+            .map((part, i) => `<span class="m${i}" style="flex:${part.bytes.length} 1 0"></span>`)
+            .join("");
+          $("#mkey").innerHTML = parts
+            .map(
+              (part, i) =>
+                `<li><i class="m${i}" aria-hidden="true"></i>${part.name}, ${num(part.bytes.length)}</li>`,
+            )
+            .join("");
+          const list = $("#mlist");
+          list.textContent = "";
+          parts.forEach((part, i) => {
+            const item = document.createElement("li");
+            item.innerHTML = `<i class="m${i}" aria-hidden="true"></i><span></span><span class="len">${bytesWord(part.bytes.length)}</span><code></code>`;
+            $("span", item).textContent = part.name;
+            let shown;
+            if (i < 2) {
+              shown = new TextDecoder().decode(part.bytes);
+            } else if (i === 2) {
+              shown = `0x${Demo.toHex(part.bytes)}, the number ${part.bytes[0]}`;
+            } else if (i === 3) {
+              shown = part.bytes.length ? new TextDecoder().decode(part.bytes) : "nothing";
+            } else {
+              shown = `${hexGroups(part.bytes.subarray(0, 8))} … ${hexGroups(part.bytes.subarray(-4))}`;
+            }
+            $("code", item).textContent = shown;
+            list.append(item);
+          });
+          const { name, prehash, ecdsaHash } = suite.rfc;
+          $("#mprime-note").textContent =
+            `Two hashes, easy to confuse. The ${prehash} in the RFC 10073 name id-${name} is the pre-hash of your message, the last row above. ECDSA then hashes all of M′ again with its own ${ecdsaHash}. ML-DSA signs M′ directly and also receives the label as its context.`;
+        }
+
+        $("#verify").addEventListener("click", async () => {
+          state.probe = {
+            message: state.signed.message,
+            context: state.signed.context,
+            flips: { a: null, b: null },
+          };
+          $("#probe-msg").value = state.probe.message;
+          $("#probe-ctx").value = state.probe.context;
+          if (!(await runVerify())) {
+            return;
+          }
+          $("#verify-before").hidden = true;
+          $("#verify-after").hidden = false;
+          renderProbe();
+          open = new Set([4, 5]);
+          advance(5, 4, "#tamper-actions .primary");
+        });
+
+        /* ---------- step 5: break ---------- */
+
+        function alterMessage(text) {
+          const digit = text.match(/\d/);
+          if (!digit) {
+            return `${text}!`;
+          }
+          const next = digit[0] === "9" ? "1" : "9";
+          return text.slice(0, digit.index) + next + text.slice(digit.index + 1);
+        }
+
+        function alterContext(text) {
+          const last = text.match(/\d(?=\D*$)/);
+          if (last) {
+            return (
+              text.slice(0, last.index) + ((Number(last[0]) + 1) % 10) + text.slice(last.index + 1)
+            );
+          }
+          const longer = `${text}!`;
+          if (utf8(longer).length <= 255) {
+            return longer;
+          }
+          return `${text.slice(0, -1)}${text.endsWith("!") ? "?" : "!"}`;
+        }
+
+        function randomBelow(limit) {
+          return crypto.getRandomValues(new Uint32Array(1))[0] % limit;
+        }
+
+        function flipAt(byte) {
+          const suite = suiteOf(state.suiteId);
+          const strand = byte >= suite.mlDsaSignatureBytes ? "b" : "a";
+          state.probe.flips[strand] = { byte, bit: randomBelow(8) };
+        }
+
+        const ACTIONS = {
+          flip: () => flipAt(randomBelow(state.signed.signature.length)),
+          flipA: () => flipAt(randomBelow(suiteOf(state.suiteId).mlDsaSignatureBytes)),
+          // Inside the value of s, so that the DER structure stays intact.
+          flipB: () => flipAt(state.signed.signature.length - 1 - randomBelow(28)),
+          message: () => {
+            state.probe.message = alterMessage(state.signed.message);
+            $("#probe-msg").value = state.probe.message;
+          },
+          context: () => {
+            state.probe.context = alterContext(state.signed.context);
+            $("#probe-ctx").value = state.probe.context;
+          },
+        };
+
+        function renderTamperActions() {
+          const composite = suiteOf(state.suiteId).mode === "composite";
+          const dirty = changes().length > 0;
+          const flips = composite
+            ? [
+                ["flipA", "Flip an ML-DSA bit"],
+                ["flipB", "Flip an ECDSA bit"],
+              ]
+            : [["flip", "Flip one bit"]];
+          const items = [...flips, ["message", "Change message"], ["context", "Change context"]];
+          const container = $("#tamper-actions");
+          const focused = container.contains(document.activeElement)
+            ? document.activeElement.dataset.action
+            : null;
+          // Exactly one button is the next thing to do: break it, then undo, then go on.
+          const primary = dirty ? "undo" : state.everBroke ? null : flips[0][0];
+          container.innerHTML =
+            items
+              .map(
+                ([id, label]) =>
+                  `<button type="button" class="btn ${id === primary ? "primary" : ""}" data-action="${id}">${label}</button>`,
+              )
+              .join("") +
+            (dirty
+              ? '<button type="button" class="btn primary" data-action="undo">Undo changes</button>'
+              : "");
+          if (focused) {
+            (
+              $(`[data-action="${focused}"]`, container) ??
+              $(`[data-action="${flips[0][0]}"]`, container)
+            ).focus({ preventScroll: true });
+          }
+          $("#to-measure").classList.toggle("primary", !dirty && state.everBroke);
+        }
+
+        function renderProbe() {
+          const suite = suiteOf(state.suiteId);
+          const list = changes();
+          const signature = probeSignature();
+          for (const [name, field] of [
+            ["message", "msg"],
+            ["context", "ctx"],
+          ]) {
+            const changed = list.includes(name);
+            $(`#probe-${field}-wrap`).classList.toggle("changed", changed);
+            $(`#${field}-flag`).hidden = !changed;
+          }
+          countContext($("#probe-ctx"), $("#probe-ctx-count"));
+          $("#probe-sig-size").textContent = bytesWord(signature.length);
+
+          const flips = Object.values(state.probe.flips).filter(Boolean);
+          const canvas = $("#probe-fabric");
+          fabrics.set(canvas, {
+            bytes: signature,
+            split: suite.mode === "composite" ? suite.mlDsaSignatureBytes : undefined,
+            flips: flips.map((flip) => flip.byte),
+            grid: fabrics.get(canvas)?.grid,
+          });
+          canvas.setAttribute(
+            "aria-label",
+            `The signature, one cell for each byte. ${flips.length ? flips.map((flip) => `Byte ${flip.byte} is changed.`).join(" ") : "Unchanged."}`,
+          );
+          drawFabric(canvas);
+          $$(".pin", $("#probe-wrap")).forEach((pin) => pin.remove());
+          for (const flip of flips) {
+            $("#probe-wrap").insertAdjacentHTML(
+              "beforeend",
+              `<span class="pin" style="left:${((flip.byte / signature.length) * 100).toFixed(2)}%"></span>`,
+            );
+          }
+
+          $("#bitview").innerHTML = flips.length
+            ? flips
+                .map((flip) => {
+                  const bits = (value) =>
+                    [...value.toString(2).padStart(8, "0")]
+                      .map(
+                        (digit, i) =>
+                          `<span class="${i === 7 - flip.bit ? "hit" : ""}">${digit}</span>`,
+                      )
+                      .join("");
+                  return `<div><b>Byte ${num(flip.byte)}</b>${suite.mode === "composite" ? `, ${flip.byte >= suite.mlDsaSignatureBytes ? "ECDSA" : "ML-DSA"} part` : ""}</div>
+              <div aria-label="Before and after, one bit differs"><div class="bits">${bits(state.signed.signature[flip.byte])}</div><div class="bits" style="margin-top:3px">${bits(signature[flip.byte])}</div></div>`;
+                })
+                .join("")
+            : '<span class="note">Click anywhere on the signature to flip a bit at that spot.</span>';
+          renderTamperActions();
+        }
+
+        async function probeChanged() {
+          renderProbe();
+          await runVerify();
+        }
+
+        function undo() {
+          state.probe = {
+            message: state.signed.message,
+            context: state.signed.context,
+            flips: { a: null, b: null },
+          };
+          $("#probe-msg").value = state.probe.message;
+          $("#probe-ctx").value = state.probe.context;
+          probeChanged();
+        }
+
+        $("#tamper-actions").addEventListener("click", (event) => {
+          const action = event.target.closest("[data-action]")?.dataset.action;
+          if (!action) {
+            return;
+          }
+          if (action === "undo") {
+            undo();
+            $("#to-measure").focus({ preventScroll: true });
+          } else {
+            ACTIONS[action]();
+            probeChanged();
+          }
+        });
+        $("#probe-msg").addEventListener("input", (event) => {
+          state.probe.message = event.target.value;
+          probeChanged();
+        });
+        $("#probe-ctx").addEventListener("input", (event) => {
+          state.probe.context = event.target.value;
+          probeChanged();
+        });
+        $("#probe-fabric").addEventListener("click", (event) => {
+          const canvas = event.currentTarget;
+          const view = fabrics.get(canvas);
+          if (!view?.grid) {
+            return;
+          }
+          const box = canvas.getBoundingClientRect();
+          const column = Math.floor(((event.clientX - box.left) / box.width) * view.grid.columns);
+          const row = Math.floor(((event.clientY - box.top) / box.height) * view.grid.rows);
+          const byte = Math.min(view.bytes.length - 1, Math.max(0, column * view.grid.rows + row));
+          flipAt(byte);
+          probeChanged();
+        });
+
+        $("#to-measure").addEventListener("click", () => {
+          state.wentOn = true;
+          open = new Set([6]);
+          advance(6, 4);
+        });
+
+        /* ---------- the verdict that follows you ---------- */
+
+        let verdictSeen = true;
+        new IntersectionObserver(
+          ([entry]) => {
+            verdictSeen = entry.intersectionRatio > 0.45;
+            renderChip();
+          },
+          { threshold: [0, 0.45, 1] },
+        ).observe($("#verdict"));
+
+        let breakSeen = false;
+        new IntersectionObserver(([entry]) => {
+          breakSeen = entry.isIntersecting;
+          renderChip();
+        }).observe($("#p5"));
+
+        function renderChip() {
+          const show =
+            !!state.probe &&
+            changes().length > 0 &&
+            open.has(5) &&
+            breakSeen &&
+            !(open.has(4) && verdictSeen);
+          const chip = $("#chip");
+          chip.hidden = !show;
+          if (!show) {
+            return;
+          }
+          const { status, mlDsa, ecdsa } = state.verdict;
+          chip.dataset.status = status;
+          let word = { valid: "✓ Valid", invalid: "✕ Not valid", unchecked: "Not checked" }[status];
+          if (
+            status === "invalid" &&
+            suiteOf(state.suiteId).mode === "composite" &&
+            mlDsa !== ecdsa
+          ) {
+            word += `, ${mlDsa ? "ECDSA" : "ML-DSA"} part`;
+          }
+          $("#chip-word").textContent = word;
+        }
+        $("#chip-undo").addEventListener("click", undo);
+
+        /* ---------- step 6: measure ---------- */
+
+        let controller = null;
+        const OPERATIONS = ["keygen", "sign", "verify"];
+        const OPERATION_WORDS = { keygen: "generating keys", sign: "signing", verify: "verifying" };
+        const rate = (value) => Number(value.toPrecision(3)).toLocaleString("en-US");
+        const millis = (value) =>
+          `${value < 0.1 ? value.toFixed(3) : value < 10 ? value.toFixed(2) : value.toFixed(1)} ms`;
+
+        // One marigold button: your scheme first, then all six, then the package.
+        function renderBenchButtons() {
+          const { results } = state;
+          $("#bench-one").textContent = `Measure ${suiteOf(state.suiteId).name}`;
+          $("#bench-one").classList.toggle(
+            "primary",
+            !results.has(state.suiteId) && results.size < 6,
+          );
+          $("#bench-all").classList.toggle(
+            "primary",
+            results.has(state.suiteId) && results.size < 6,
+          );
+          $("#bench-onward").hidden = results.size < 6;
+        }
+
+        function renderBench() {
+          const ids = Demo.suites
+            .map((suite) => suite.id)
+            .filter((id) => state.results.has(id) || state.pending.includes(id));
+          $("#results").hidden = ids.length === 0;
+          const ceiling = {};
+          for (const operation of OPERATIONS) {
+            ceiling[operation] = Math.max(
+              1,
+              ...[...state.results.values()].map((result) => 1000 / result[operation].p25Ms),
+            );
+          }
+          $("#bench-rows").innerHTML = ids
+            .map((id) => {
+              const suite = suiteOf(id);
+              const result = state.results.get(id);
+              const mine = id === state.suiteId;
+              const cells = OPERATIONS.map((operation) => {
+                if (!result) {
+                  return `<td class="op op-${operation}"><span class="pending">Waiting</span></td>`;
+                }
+                const data = result[operation];
+                const scale = (ms) => (1000 / ms / ceiling[operation]) * 100;
+                const range = `${millis(data.p25Ms)} to ${millis(data.p75Ms)}`;
+                return `<td class="op op-${operation}"><span class="cell" tabindex="0">
+            <b>${rate(data.operationsPerSecond)}</b><small>${millis(data.medianMs)}</small>
+            <span class="plot" aria-hidden="true"><span class="bar" style="width:${scale(data.medianMs).toFixed(1)}%"></span><span class="spread" style="left:${scale(data.p75Ms).toFixed(1)}%;width:${Math.max(0, scale(data.p25Ms) - scale(data.p75Ms)).toFixed(1)}%"></span></span>
+            <span class="tip">Median ${millis(data.medianMs)}<br>Middle half ${range}</span><span class="sr">per second, middle half of batches ${range}</span></span></td>`;
+              }).join("");
+              return `<tr class="${mine ? "mine" : ""}"><th scope="row">${suite.name
+                .split(" + ")
+                .map((part) => `<span>${part}</span>`)
+                .join(" + ")}${mine ? "<small>your scheme</small>" : ""}</th>${cells}</tr>`;
+            })
+            .join("");
+        }
+
+        async function benchmark(ids) {
+          if (controller) {
+            return;
+          }
+          controller = new AbortController();
+          const { signal } = controller;
+          const oneButton = $("#bench-one");
+          state.pending = ids.filter((id) => !state.results.has(id));
+          oneButton.hidden = $("#bench-all").hidden = $("#bench-onward").hidden = true;
+          $("#bench-cancel").hidden = false;
+          $("#progress").hidden = false;
+          $("#bench-status").hidden = true;
+          $("#bench-cancel").focus({ preventScroll: true });
+          renderBench();
+          let finished = 0;
+          let message;
+          try {
+            for (const [index, id] of ids.entries()) {
+              const name = suiteOf(id).name;
+              const setProgress = (fraction, operation, ms) => {
+                const total = Math.round(((index + fraction) / ids.length) * 100);
+                $("#fill").style.width = `${total}%`;
+                $("#bar").setAttribute("aria-valuenow", String(total));
+                $("#progress-what").textContent =
+                  `${name}, ${OPERATION_WORDS[operation]}${ids.length > 1 ? ` (${index + 1} of ${ids.length})` : ""}`;
+                $("#progress-live").textContent =
+                  ms === undefined ? "" : `${millis(ms)} per operation`;
+              };
+              setProgress(0, "keygen");
+              say(`Measuring ${name}`);
+              const result = await Demo.benchmark(id, {
+                signal,
+                onProgress: ({ operation, fraction, msPerOperation }) =>
+                  setProgress(fraction, operation, msPerOperation),
+              });
+              state.results.set(id, result);
+              state.pending = state.pending.filter((other) => other !== id);
+              finished += 1;
+              renderBench();
+              render();
+            }
+            message = `Measured ${ids.length === 1 ? suiteOf(ids[0]).name : "all six schemes"}.`;
+            say(message);
+          } catch (error) {
+            message = signal.aborted
+              ? `Cancelled. ${finished ? "Finished results are kept." : "No scheme was finished."}`
+              : `The measurement stopped: ${error.message}.`;
+            $("#bench-status").textContent = message;
+            $("#bench-status").hidden = false;
+            say(message);
+          } finally {
+            const hadFocus = document.activeElement === $("#bench-cancel");
+            controller = null;
+            state.pending = [];
+            oneButton.hidden = $("#bench-all").hidden = false;
+            $("#bench-cancel").hidden = true;
+            $("#progress").hidden = true;
+            renderBenchButtons();
+            if (hadFocus) {
+              (state.results.size === 6
+                ? $("#to-install")
+                : state.results.size
+                  ? $("#bench-all")
+                  : oneButton
+              ).focus({ preventScroll: true });
+            }
+            renderBench();
+            render();
+          }
+        }
+
+        $("#to-install").addEventListener("click", () => {
+          $("#install").scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth" });
+          $("#copy-install").focus({ preventScroll: true });
+        });
+        $("#bench-one").addEventListener("click", () => benchmark([state.suiteId]));
+        $("#bench-all").addEventListener("click", () =>
+          benchmark(Demo.suites.map((suite) => suite.id)),
+        );
+        $("#bench-cancel").addEventListener("click", () => controller?.abort());
+        for (const radio of $$('input[name="op"]')) {
+          radio.addEventListener("change", () => ($("#bench").dataset.show = radio.value));
+        }
+
+        /* ---------- published examples and code ---------- */
+
+        $("#vectors").addEventListener("click", async (event) => {
+          const button = event.currentTarget;
+          button.disabled = true;
+          const summaryLine = $("#vectors-summary");
+          try {
+            const results = await Demo.checkVectors();
+            const names = [...new Set(results.map((result) => result.name))];
+            const cell = (name, withContext) => {
+              const valid = results.find(
+                (result) => result.name === name && result.withContext === withContext,
+              )?.valid;
+              return `<td class="${valid ? "ok" : "no"}">${valid ? "✓ Valid" : "✕ Not valid"}</td>`;
+            };
+            $("#vectors-table tbody").innerHTML = names
+              .map(
+                (name) =>
+                  `<tr><th scope="row">${name}</th>${cell(name, false)}${cell(name, true)}</tr>`,
+              )
+              .join("");
+            $("#vectors-table").hidden = false;
+            const passed = results.filter((result) => result.valid).length;
+            summaryLine.innerHTML = `<b>${passed} of ${results.length} published signatures verified.</b>`;
+            say(summaryLine.textContent);
+            button.textContent = "Verify them again";
+          } catch (error) {
+            summaryLine.textContent = `The examples could not be checked: ${error.message}.`;
+            say(summaryLine.textContent);
+          } finally {
+            summaryLine.hidden = false;
+            button.disabled = false;
+          }
+        });
+
+        let codeText = "";
+        function renderCode() {
+          const suite = suiteOf(state.suiteId);
+          const name = `mlDsa${mlDsaName(suite).split("-")[2]}`;
+          const alone =
+            suite.mode === "composite"
+              ? `// ${mlDsaName(suite)} alone, not the composite: that signs M′, with its label as the ML-DSA context.\n`
+              : "";
+          codeText = `${alone}import { ${name} } from "ml-dsa";
+
+const seed = crypto.getRandomValues(new Uint8Array(32)); // the private key
+const publicKey = ${name}.keygen(seed);
+
+const message = new TextEncoder().encode("Pay 10 EUR to Alice");
+const context = new TextEncoder().encode("example.com payment v1");
+const randomness = crypto.getRandomValues(new Uint8Array(32)); // new every time
+
+const signature = ${name}.sign({ seed, message, randomness, context });
+${name}.verify({ publicKey, message, signature, context }); // true`;
+          $("#code").innerHTML = codeText
+            .replace(/</g, "&lt;")
+            .replace(/\/\/[^\n]*/g, "<span>$&</span>");
+          $("#code-note").textContent =
+            suite.mode === "composite"
+              ? `The package covers ${mlDsaName(suite)} only, and this code uses it alone. For the composite, your application builds M′, passes it as the message with the label as the context, signs it with ECDSA too, and joins the two.`
+              : "Every call is synchronous, and inputs and outputs are raw bytes.";
+        }
+        $("#copy-install").addEventListener("click", (event) =>
+          copyFrom(event.currentTarget, "npm install ml-dsa", "Install command"),
+        );
+        $("#copy-code").addEventListener("click", (event) =>
+          copyFrom(event.currentTarget, codeText, "Code sample"),
+        );
+
+        /* ---------- start ---------- */
+
+        $("#msg").value = "Pay 10 EUR to Alice";
+        $("#ctx").value = "example.com payment v1";
+        $('input[name="mode"][value="pure"]').checked = true;
+        $('input[name="op"][value="sign"]').checked = true;
+        renderChoices();
+        renderBenchButtons();
+        renderCode();
+        checkSignable();
+        render();
+      })();
+    </script>
+  </body>
+</html>

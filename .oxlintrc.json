@@ -10,5 +10,5 @@
     "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
     "typescript/ban-ts-comment": "error"
   },
-  "ignorePatterns": ["vendor/**", "test/vectors/**", "src/generated/**"]
+  "ignorePatterns": ["vendor/**", "test/vectors/**", "src/generated/**", "demo/prototype/core.js"]
 }
