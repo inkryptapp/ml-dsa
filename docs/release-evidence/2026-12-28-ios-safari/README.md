@@ -1,6 +1,6 @@
 # Safari on iOS, 2026-12-28
 
-The real-browser runs in current Safari on iOS that the first release uses. **They tested the executable code of the release, not its tarball.** The maintainer accepted that on 2026-12-29, as [Releasing](../../releasing.md#real-browser-evidence) describes.
+Real-browser runs in Safari on iOS 27.2 for the first release. The current version that day was already 27.3.1, which this record first overlooked. **They tested the executable code of the release, not its tarball.** The maintainer accepted that on 2026-12-29, as [Releasing](../../releasing.md#real-browser-evidence) describes.
 
 ## What was tested
 
