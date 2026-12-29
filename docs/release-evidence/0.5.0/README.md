@@ -1,6 +1,6 @@
 # Release evidence, 0.5.0
 
-**The current Safari was not tested.** The maintainer accepted passing runs of Safari 27.2 on 2026-12-29, as described below. The test of private vulnerability reporting is still pending and blocks the approval on npm.
+**The current Safari was not tested.** The maintainer accepted passing runs of Safari 27.2 on 2026-12-29, as described below. Private vulnerability reporting is on but was not tested, also by a decision of the maintainer.
 
 | Field                      | Value                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------- |
@@ -36,7 +36,7 @@ Safari 17.4 was not tested. [Releasing](../../releasing.md#real-browser-evidence
 
 ## Private vulnerability reporting
 
-**Pending.** The setting is on. No test report was found on 2026-12-29. The maintainer decided on that day to do this test before the approval of `0.5.0`. `SECURITY.md` asks for it before the first stage.
+**Not tested.** The API reported the setting as on, on 2026-12-29. The maintainer decided on that day to release `0.5.0` without the test report that [`SECURITY.md`](../../../SECURITY.md#for-maintainers-turn-on-private-reporting) asks for. Nobody has confirmed that a report from outside arrives, notifies a maintainer and stays hidden from the public.
 
 ## Local candidate on npm
 
@@ -47,3 +47,15 @@ Staged on 2026-12-29 only so that the package has settings. It must be rejected,
 | Stage ID | `9c0219be-ae86-4250-ae11-b1aedcef486f`                                                             |
 | Version  | `0.5.0-rc.1`, tag `next`                                                                           |
 | SHA-256  | `b668b1631c3ffccaa16d75a894bbf310bd49aa31b47a1de9e757503926c01aaa`, also after a download from npm |
+
+## Stage of the release run
+
+| Field      | Value                                                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Run        | [52628597618](https://github.com/inkryptapp/ml-dsa/actions/runs/52628597618), every job passed                                                |
+| Stage ID   | `e0f6d211-3d41-4393-9cc1-1fc05f8891df`                                                                                                        |
+| Version    | `0.5.0`, tag `latest`                                                                                                                         |
+| SHA-256    | `87bd7d6f2c087318c74c20a1a889baa20e353d0033c79364653e0c90d9431422`, the file that the browsers tested                                         |
+| Provenance | [Entry 4637360370](https://search.sigstore.dev/?logIndex=4637360370) names `release.yml` on `refs/heads/main`, the release commit and the run |
+
+`verify-stage.ts` accepted this stage on 2026-12-29.
