@@ -81,11 +81,12 @@ shasum -a 256 candidate/ml-dsa-<version>.tgz
 
 The package supports Safari 17.4 and later, but a release does not need a run in Safari 17.4. The maintainer decided this on 2026-12-28, in place of the matrix in [issue #21](https://github.com/inkryptapp/ml-dsa/issues/21). The record of each release says that Safari 17.4 was not tested.
 
-Run [the procedure](browser-testing.md#real-browsers) on that file in each browser. For iOS, dispatch the workflow that runs it in the Simulator. When that run has succeeded, download its evidence:
+Run [the procedure](browser-testing.md#real-browsers) on that file in each browser.
+
+**Safari on iOS may have run on an earlier tarball** that a CI run on `main` packed, if `dist/index.js` is byte-identical in both. The maintainer decided this on 2026-12-29, because the Simulator needs Xcode and does not run reliably on GitHub's runners. The [runs of 2026-12-28](release-evidence/2026-12-28-ios-safari/README.md) are the first ones used this way. The version of iOS must still be the current one. Link to the record of those runs from the record of the release, and give the SHA-256 of `dist/index.js`:
 
 ```sh
-gh workflow run ios-safari.yml --repo inkryptapp/ml-dsa --ref main -f run-id="$run" -f ios=<current iOS version>
-gh run download <run ID of that workflow> --repo inkryptapp/ml-dsa --name ios-safari-evidence --dir docs/release-evidence/<version>
+tar -xOf candidate/ml-dsa-<version>.tgz package/dist/index.js | shasum -a 256
 ```
 
 Write a record like that of [the rehearsal](release-evidence/2026-12-28-rehearsal/README.md#real-browsers) in `docs/release-evidence/<version>/`, with the JSON files, the reason for the matrix and the source of the browser versions. List every required browser. One that did not run or did not pass stays visible as pending and blocks the release.
@@ -153,12 +154,14 @@ Approve only after every check in this section passes. Missing or inconsistent e
 
 2. Open the run page and confirm that every job passed and that the run SHA is the reviewed release commit. Compare the package, version, commit and workflow that the script prints with the run.
 3. Confirm that GitHub private vulnerability reporting is turned on and verified, and that the reporting route in [`SECURITY.md`](../SECURITY.md) is correct. Follow [For maintainers: turn on private reporting](../SECURITY.md#for-maintainers-turn-on-private-reporting) and record its date and result with the release evidence. This applies to every approval, including the first release.
-4. Open the build audit and real-browser evidence URLs from the record. Confirm that they cover this commit or, for `reuse`, that the reuse rule applies. For `full` and `current-stable`, this must print `true`: every browser run tested the tarball of the release run. If it prints `false` or an error, the evidence does not cover this stage. Reject the stage unless you only gave a wrong path.
+4. Open the build audit and real-browser evidence URLs from the record. Confirm that they cover this commit or, for `reuse`, that the reuse rule applies. For `full` and `current-stable`, this must print `true`: every browser run in the directory tested the tarball of the release run. If it prints `false` or an error, the evidence does not cover this stage. Reject the stage unless you only gave a wrong path.
 
    ```sh
    jq -s '.[-1].tarball.sha256 as $sha256 | length > 1 and all(.[:-1][]; .package.sha256 == $sha256)' \
      <evidence directory>/*.json release-<run-id>/release-record.json
    ```
+
+   If Safari on iOS [ran on an earlier tarball](#real-browser-evidence), its record is in another directory. The SHA-256 of `dist/index.js` in that record must equal the one in the tarball whose SHA-256 you just compared.
 
 5. Open the provenance transparency log entry that the script prints. Confirm that its signing certificate names repository `inkryptapp/ml-dsa`, workflow `.github/workflows/release.yml` on `refs/heads/main`, the reviewed commit and the run ID. The entry holds only a hash of the signed provenance statement, so it does not show the package or its digest. The [announcing workflow](#verify-the-publication-and-announce-it) checks both after the approval, in the attestation that npm publishes.
 6. Approve that stage ID, and only that one, with npm 2FA:

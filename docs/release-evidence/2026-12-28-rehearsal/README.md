@@ -66,7 +66,7 @@ This is an observation, not a guarantee for later npm versions. The release ther
 
 ## Real browsers
 
-**Changed after the rehearsal:** the maintainer decided on the same day that a release needs no run in Safari 17.4. The two Safari 17.4 rows below no longer block a release. [Releasing](../../releasing.md#real-browser-evidence) has the current matrix.
+**Changed after the rehearsal:** the maintainer decided on the same day that a release needs no run in Safari 17.4. The two Safari 17.4 rows below no longer block a release. Current Safari on iOS [ran later that day](../2026-12-28-ios-safari/README.md). [Releasing](../../releasing.md#real-browser-evidence) has the current matrix.
 
 **Matrix:** `full`, because this is the first release. **Tarball:** the one above. Every run covers the four contexts, both policies, all three parameter sets, known answers and invalid inputs, as [the procedure](../../browser-testing.md#what-the-procedure-checks) describes. Every context decoded 79,912 WebAssembly bytes. That is below the 8 MiB above which [Chrome refuses synchronous compilation](https://github.com/inkryptapp/ml-dsa/issues/5) on the main thread. The host was macOS 27.2.1 (26B131).
 
