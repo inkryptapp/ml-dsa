@@ -14,7 +14,7 @@ The report is private. You, the maintainers and anyone they invite to help can r
 
 If the problem is in the C code of mldsa-native, also report it through [the private route of that project](https://github.com/pq-code-package/mldsa-native/security).
 
-No version is on npm yet. Report problems against the `main` branch.
+Report problems against the latest version on npm or the `main` branch.
 
 ## Threat model
 

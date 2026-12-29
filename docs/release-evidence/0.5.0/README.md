@@ -40,7 +40,7 @@ Safari 17.4 was not tested. [Releasing](../../releasing.md#real-browser-evidence
 
 ## Local candidate on npm
 
-Staged on 2026-12-29 only so that the package has settings. It must be rejected, never approved.
+Staged on 2026-12-29 only so that the package has settings. The maintainer rejected it, and `0.5.0-rc.1` never became public.
 
 | Field    | Value                                                                                              |
 | -------- | -------------------------------------------------------------------------------------------------- |
@@ -59,3 +59,9 @@ Staged on 2026-12-29 only so that the package has settings. It must be rejected,
 | Provenance | [Entry 4637360370](https://search.sigstore.dev/?logIndex=4637360370) names `release.yml` on `refs/heads/main`, the release commit and the run |
 
 `verify-stage.ts` accepted this stage on 2026-12-29.
+
+## Publication
+
+Public since 2026-12-29. The [announcing workflow](https://github.com/inkryptapp/ml-dsa/actions/runs/52632802343) verified the public version and created [`v0.5.0`](https://github.com/inkryptapp/ml-dsa/releases/tag/v0.5.0) at the release commit.
+
+A separate check afterwards found that the public tarball has the SHA-256 above, that `latest` names `0.5.0`, and that no stage is left. `npm audit signatures` verified the registry signature and the attestation of a fresh install. That install signed and verified a message with ML-DSA-87 and rejected a changed signature.
