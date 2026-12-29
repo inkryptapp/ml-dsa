@@ -1,6 +1,6 @@
 # Release evidence, 0.5.0
 
-**Incomplete.** The rows marked Pending still block the release.
+**The current Safari was not tested.** The maintainer accepted passing runs of Safari 27.2 on 2026-12-29, as described below. The test of private vulnerability reporting is still pending and blocks the approval on npm.
 
 | Field                      | Value                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------- |
@@ -13,16 +13,18 @@
 
 **Matrix:** `full`, because this is the first release. The runs of 2026-12-28 tested the CI tarball of the version pull request, [run 52305047600](https://github.com/inkryptapp/ml-dsa/actions/runs/52305047600). The CI run of the release commit packed a file with the same SHA-256.
 
-| Required              | Tested                            | Status      | Evidence                                                                                                             |
-| --------------------- | --------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------- |
-| Current Safari, macOS | Safari 27.2                       | **Pending** | [The run passed](2026-12-28T13-51-58Z-safari-27-2.json), but 27.3.1 was the current version                          |
-| Current Safari, iOS   | Safari on iOS 27.2                | **Pending** | [The run passed](../2026-12-28-ios-safari/README.md) on the same `dist/index.js`, but 27.3.1 was the current version |
-| Chrome 159            | Chrome 159.0.8154.113             | Passed      | [Run](2026-12-28T13-51-05Z-chrome-159-0-8154-113.json)                                                               |
-| Chrome 158            | Chrome for Testing 158.0.8127.107 | Passed      | [Run](2026-12-28T13-51-07Z-chrome-for-testing-158-0-8127-107.json)                                                   |
-| Chrome 157            | Chrome for Testing 157.0.8103.78  | Passed      | [Run](2026-12-28T13-51-29Z-chrome-for-testing-157-0-8103-78.json)                                                    |
-| Firefox 162           | Firefox 162.0.2                   | Passed      | [Run](2026-12-28T13-51-33Z-firefox-162-0-2.json)                                                                     |
-| Firefox 161           | Firefox 161.0.1                   | Passed      | [Run](2026-12-28T13-51-42Z-firefox-161-0-1.json)                                                                     |
-| Firefox 160           | Firefox 160.0.1                   | Passed      | [Run](2026-12-28T13-51-50Z-firefox-160-0-1.json)                                                                     |
+| Required              | Tested                            | Status       | Evidence                                                                                                             |
+| --------------------- | --------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Current Safari, macOS | Safari 27.2                       | **Accepted** | [The run passed](2026-12-28T13-51-58Z-safari-27-2.json), but 27.3.1 was the current version                          |
+| Current Safari, iOS   | Safari on iOS 27.2                | **Accepted** | [The run passed](../2026-12-28-ios-safari/README.md) on the same `dist/index.js`, but 27.3.1 was the current version |
+| Chrome 159            | Chrome 159.0.8154.113             | Passed       | [Run](2026-12-28T13-51-05Z-chrome-159-0-8154-113.json)                                                               |
+| Chrome 158            | Chrome for Testing 158.0.8127.107 | Passed       | [Run](2026-12-28T13-51-07Z-chrome-for-testing-158-0-8127-107.json)                                                   |
+| Chrome 157            | Chrome for Testing 157.0.8103.78  | Passed       | [Run](2026-12-28T13-51-29Z-chrome-for-testing-157-0-8103-78.json)                                                    |
+| Firefox 162           | Firefox 162.0.2                   | Passed       | [Run](2026-12-28T13-51-33Z-firefox-162-0-2.json)                                                                     |
+| Firefox 161           | Firefox 161.0.1                   | Passed       | [Run](2026-12-28T13-51-42Z-firefox-161-0-1.json)                                                                     |
+| Firefox 160           | Firefox 160.0.1                   | Passed       | [Run](2026-12-28T13-51-50Z-firefox-160-0-1.json)                                                                     |
+
+**Maintainer decision, 2026-12-29:** the runs of Safari 27.2 on macOS and iOS are enough for 0.5.0. This is an exception to the [matrix](../../releasing.md#real-browser-evidence), which requires the current version. Nobody has run the package in Safari 27.3 or 27.3.1. The exception covers this release only.
 
 Safari 17.4 was not tested. [Releasing](../../releasing.md#real-browser-evidence) says why a release does not need it.
 
@@ -34,4 +36,14 @@ Safari 17.4 was not tested. [Releasing](../../releasing.md#real-browser-evidence
 
 ## Private vulnerability reporting
 
-**Pending.** The setting is on. No test report was found on 2026-12-29.
+**Pending.** The setting is on. No test report was found on 2026-12-29. The maintainer decided on that day to do this test before the approval of `0.5.0`. `SECURITY.md` asks for it before the first stage.
+
+## Local candidate on npm
+
+Staged on 2026-12-29 only so that the package has settings. It must be rejected, never approved.
+
+| Field    | Value                                                                                              |
+| -------- | -------------------------------------------------------------------------------------------------- |
+| Stage ID | `9c0219be-ae86-4250-ae11-b1aedcef486f`                                                             |
+| Version  | `0.5.0-rc.1`, tag `next`                                                                           |
+| SHA-256  | `b668b1631c3ffccaa16d75a894bbf310bd49aa31b47a1de9e757503926c01aaa`, also after a download from npm |
