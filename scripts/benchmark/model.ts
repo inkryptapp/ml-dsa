@@ -13,6 +13,9 @@ export interface Unavailable {
 }
 export type Metric = number | Unavailable;
 
+/** Why page memory is missing in a browser without the API, as opposed to a failed measurement. */
+export const NO_PAGE_MEMORY_API = "the browser has no measureUserAgentSpecificMemory()";
+
 /**
  * Turns what `observeWasm` saw into a metric. Only Noble works without WebAssembly. Seeing none in
  * another library means that the observation failed.

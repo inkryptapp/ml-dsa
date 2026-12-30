@@ -2,13 +2,72 @@
 
 > An independent WebAssembly build of mldsa-native, maintained by inkryptapp. This package is neither published nor endorsed by NIST or pq-code-package.
 
-Generate ML-DSA public keys, sign messages and verify signatures ([FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)) in JavaScript. One ES module contains everything: no dependencies, no separate `.wasm` file, and every call is synchronous. The cryptography is unmodified C code from [mldsa-native](https://github.com/pq-code-package/mldsa-native), compiled to WebAssembly.
+Auditable, synchronous [ML-DSA](https://csrc.nist.gov/pubs/fips/204/final) (FIPS 204) signatures for JavaScript, until every browser has them built in.
+
+- **Auditable:** under 500 lines of handwritten TypeScript around unmodified C code from [mldsa-native](https://github.com/pq-code-package/mldsa-native). [Auditable does not mean audited](#audit-status).
+- **Reproducible:** you can [rebuild the WebAssembly module](#rebuild-the-webassembly-module) from pinned sources and get the same bytes.
+- **Tested:** it passes every applicable NIST ACVP and Wycheproof vector for all three parameter sets.
+- **Small:** one ES module, 36 KB minified and with gzip, without dependencies or a separate `.wasm` file.
+- **Works today:** it runs in Chrome, Firefox, Safari and Node.js, in pages and in workers.
+
+> [!WARNING]
+> This package contains cryptography. **Use it at your own risk.** Nobody has independently audited it, and it makes no constant-time claim. [Security](#security) lists what was done to make it safe and what that does not cover.
 
 The package covers pure ML-DSA-44, ML-DSA-65 and ML-DSA-87. It does not cover HashML-DSA, deterministic signing, expanded secret keys, key containers such as SPKI, or composite signatures.
 
+## Why start now
+
+A large quantum computer could compute private keys from today's ECDSA, EdDSA and RSA public keys, and then forge signatures. Governments in the US and the EU have set target dates for the move to post-quantum signatures:
+
+| Source                                                                                                                                              | Target dates                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| US, [Executive Order 14412](https://www.whitehouse.gov/presidential-actions/2026/06/securing-the-nation-against-advanced-cryptographic-attacks/)    | Federal agencies use post-quantum signatures in their high value assets and high impact systems by the **end of 2031**.                                              |
+| US, [NIST IR 8547](https://doi.org/10.6028/NIST.IR.8547)                                                                                            | ECDSA, EdDSA and RSA signatures are deprecated **after 2030** and disallowed **after 2035** under NIST standards.                                                    |
+| EU, [coordinated roadmap](https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography) | Recommends that the transition starts by the **end of 2026** and is complete by the **end of 2030** for high-risk uses and the **end of 2035** for medium-risk uses. |
+
+Start early, because the move takes years. Certificates, stored public keys, devices and every program that verifies a signature must change before the old algorithms fail. Documents and software that must stay verifiable for a long time need it first.
+
+**ML-DSA does not give you forward secrecy.** Signatures prove who sent a message, but they do not hide it. Attackers can already record encrypted traffic to decrypt it later. Only a post-quantum key exchange, such as ML-KEM, protects against that, so plan that move as well.
+
+### Use hybrid signatures
+
+We recommend that you combine ML-DSA with a classical signature, such as Ed25519 or ECDSA, and accept a message only if both are valid. An attacker must then break both. This protects you if someone finds a flaw in ML-DSA or in a young implementation such as this one, and also if a quantum computer breaks the classical signature.
+
+The German BSI [recommends quantum-safe schemes such as ML-DSA only in this combination](https://www.bsi.bund.de/dok/TR-02102-en) (TR-02102-1, section 5.3.4), and the EU roadmap prefers standardized hybrids where they are feasible. NIST permits hybrids but leaves the choice to you, because they add complexity.
+
+[RFC 10073](https://www.rfc-editor.org/rfc/rfc10073.html) standardizes such composite signatures for X.509 certificates. This package makes only the ML-DSA part. [Composite signatures](#composite-signatures) describes what your application adds.
+
+## A bridge to native ML-DSA
+
+Browsers are adding ML-DSA to the Web Cryptography API, as the draft [Modern Algorithms in the Web Cryptography API](https://wicg.github.io/webcrypto-modern-algos/) describes. This package fills the gap until the browsers that you support have it. This was the state on 2026-12-30:
+
+| Browser | ML-DSA in WebCrypto                                                                                                                                                                                                                                                                                   |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chrome  | **Available without a flag since Chrome 155**, released on [2026-10-06](https://chromiumdash.appspot.com/schedule) ([feature status](https://chromestatus.com/feature/5198951632470016))                                                                                                              |
+| Firefox | Not available, and **no release date is announced**. The [code landed](https://bugzilla.mozilla.org/show_bug.cgi?id=2084912) in the Firefox 164 development cycle, but it is off by default. [Mozilla's next step](https://bugzilla.mozilla.org/show_bug.cgi?id=2105915) is to turn it on in Nightly. |
+| Safari  | Not available, and **no release date is announced**. In April 2026, a WebKit engineer wrote that they are [looking at implementing it](https://github.com/WebKit/standards-positions/issues/641#issuecomment-4207266281).                                                                             |
+
+The interface is designed to make the later switch simple. It uses the raw formats of WebCrypto, so your stored seeds, public keys and signatures stay valid. [Tests](https://github.com/inkryptapp/ml-dsa/tree/main/test/interop) check this in both directions against native WebCrypto in Chromium and Node.js.
+
+|             | This package                                                 | WebCrypto                                                                                       |
+| ----------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Private key | `seed`                                                       | `await crypto.subtle.importKey("raw-seed", seed, "ML-DSA-65", false, ["sign"])`                 |
+| Public key  | `publicKey`                                                  | `await crypto.subtle.importKey("raw-public", publicKey, "ML-DSA-65", true, ["verify"])`         |
+| Sign        | `mlDsa65.sign({ seed, message, randomness, context })`       | `new Uint8Array(await crypto.subtle.sign({ name: "ML-DSA-65", context }, privateKey, message))` |
+| Verify      | `mlDsa65.verify({ publicKey, message, signature, context })` | `await crypto.subtle.verify({ name: "ML-DSA-65", context }, publicKey, signature, message)`     |
+
+Four things change when you switch:
+
+- WebCrypto returns promises.
+- It needs a secure context (HTTPS or localhost).
+- It draws the signing randomness itself.
+- `importKey` rejects a public key of the wrong length with a `DataError`, while `verify` in this package returns `false`.
+
+If you hide the calls behind your own `async` functions now, only those functions change later.
+
 ## Status
 
-The API can still change. During 0.x, a breaking change comes with a new minor version.
+0.5.0 is the first public release. The API can still change. During 0.x, a breaking change comes with a new minor version.
 
 The automated tests run on the packed npm tarball. They cover:
 
@@ -16,7 +75,9 @@ The automated tests run on the packed npm tarball. They cover:
 - the page and all three kinds of worker in the Chromium, Firefox and WebKit builds of Playwright
 - the type declarations with TypeScript 5.7 and the current version
 
-Those browser builds are not the browsers that users install. The [release procedure](https://github.com/inkryptapp/ml-dsa/blob/main/docs/releasing.md#real-browser-evidence) therefore also requires evidence from real Safari, Chrome and Firefox.
+Those browser builds are not the browsers that users install. The release therefore also passed in Chrome 157 to 159, Firefox 160 to 162, and Safari 27.2 on macOS and in the iOS Simulator. Safari 27.3 and Safari 17.4, the oldest supported version, were not tested. The [release evidence](https://github.com/inkryptapp/ml-dsa/blob/main/docs/release-evidence/0.5.0/README.md) has every run.
+
+The [benchmarks](#benchmarks) of 2026-12-16 ran before the release and call the package 0.0.0. That build has the same `dist/index.js` as 0.5.0, byte for byte. Only the npm tarball grew, to 56,638 bytes.
 
 ## Install
 
@@ -211,14 +272,56 @@ If the policy blocks compilation, the import, the byte lengths and the input che
 
 ## Security
 
-Read [SECURITY.md](https://github.com/inkryptapp/ml-dsa/blob/main/SECURITY.md) before you rely on this package. It has the threat model, the exact memory that each call clears, and the limits. In short:
+Read [SECURITY.md](https://github.com/inkryptapp/ml-dsa/blob/main/SECURITY.md) before you rely on this package. It has the threat model, the exact memory that each call clears, and the limits.
 
-- JavaScript in the same page or worker is trusted. Messages, public keys and signatures are not.
-- The package keeps the safeguards of mldsa-native, such as its clearing of intermediate buffers and its barriers against compiler optimizations. [SECURITY.md](https://github.com/inkryptapp/ml-dsa/blob/main/SECURITY.md#upstream-countermeasures-and-timing) says how far they reach in WebAssembly.
-- After each operation the package clears its own WebAssembly stack and working memory, but only while JavaScript can still run and the overwrite succeeds. Nothing is cleared after an abrupt end, such as a killed process or a terminated worker. The package also cannot clear your copies of the seed and randomness, CPU registers or the memory of the JavaScript engine.
-- The package makes no constant-time claim for JavaScript or WebAssembly.
+### Audit status
 
-Report a vulnerability in private, as [SECURITY.md](https://github.com/inkryptapp/ml-dsa/blob/main/SECURITY.md#report-a-vulnerability) describes. Do not open a public issue for it.
+**This package has not been independently audited.** The [build audit](https://github.com/inkryptapp/ml-dsa/blob/main/docs/wasm-build.md#build-audit) in this repository is the maintainers' own review of the WebAssembly build.
+
+**mldsa-native has no known independent audit either.** One of its maintainers wrote in October 2026 that they are [not aware of any formal third-party security audit](https://github.com/pq-code-package/mldsa-native/issues/1483#issuecomment-6310421099). The project has had other scrutiny:
+
+- It took part in [Patch the Planet](https://trailofbits.com/patch-the-planet/), a program in which Trail of Bits and OpenAI look for bugs in open-source projects.
+- Its [CBMC proofs](https://github.com/pq-code-package/mldsa-native/blob/c9999d77599a9f0f0281ad745ad59a83f177b22c/README.md#formal-verification) show that the portable C code, which this package compiles, is free of several classes of undefined behavior, such as out-of-bounds memory access. They do not prove that the C code implements ML-DSA correctly, and they do not cover the compiled WebAssembly.
+- Its HOL Light proofs cover assembly code that this package does not use.
+
+### What was done to make it safe
+
+- **Conformance.** The tests run every applicable NIST ACVP and Wycheproof vector, and fail if one is skipped. Vectors for features that the package lacks, such as HashML-DSA, do not apply.
+- **Interoperability.** Native WebCrypto and this package accept each other's keys and signatures in the tests.
+- **A thin layer.** The TypeScript code checks inputs, copies bytes and calls C. It contains no cryptography of its own, and it keeps the countermeasures of mldsa-native.
+- **Strict inputs.** The package rejects shared, resizable and detached buffers, wrong lengths and unknown options before it copies anything. It also rejects signing randomness that is all zeros.
+- **Memory clearing.** After each operation the package overwrites its WebAssembly stack and working memory with zeros. Tests check this after successes, C errors and exceptions. If the overwrite itself fails, the call throws an `AggregateError` and the package stops using that memory, but the memory may still hold secrets.
+- **Supply chain.** There are no runtime dependencies. GitHub Actions builds each release and sends it to npm without a token, and a maintainer approves it with two-factor authentication. Run `npm audit signatures` to verify the provenance of your copy.
+
+### What it does not protect against
+
+- **Timing attacks.** The package makes no constant-time claim, because each JavaScript engine compiles the WebAssembly again. [SECURITY.md](https://github.com/inkryptapp/ml-dsa/blob/main/SECURITY.md#upstream-countermeasures-and-timing) says how far the upstream countermeasures reach.
+- **Malicious JavaScript in the same page or worker.** It can read your seed. Messages, public keys and signatures may be untrusted.
+- **Copies outside its own memory.** The package cannot clear your copies of the seed and randomness, CPU registers or the memory of the JavaScript engine. After an abrupt end, such as a killed process or a terminated worker, it clears nothing.
+- **Weak randomness.** You supply the seed and the signing randomness, and the package cannot tell whether they are predictable or reused.
+
+### Audit it yourself
+
+Audit the release that you installed, not the `main` branch. These commands check 0.5.0 in a clone of this repository, with the tools that [Rebuild the WebAssembly module](#rebuild-the-webassembly-module) lists:
+
+```sh
+git checkout v0.5.0
+git submodule update --init vendor/mldsa-native
+pnpm install
+pnpm exec playwright install --only-shell chromium firefox webkit
+npm pack ml-dsa@0.5.0
+pnpm run verify:wasm --tarball "$PWD/ml-dsa-0.5.0.tgz"
+ML_DSA_TARBALL="$PWD/ml-dsa-0.5.0.tgz" pnpm test
+```
+
+1. Read `src/index.ts`, `src/runtime.ts` and `src/workspace.ts`. They are all of the handwritten code in the package.
+2. Compare them with `dist/index.js` in the tarball from npm. It is not minified, and the only other content is the WebAssembly module in base64.
+3. `verify:wasm` rebuilds the module from the pinned mldsa-native sources and compares it with the one in the tarball.
+4. `pnpm test` runs the conformance tests on the tarball.
+
+### Report a vulnerability
+
+Report it in private, as [SECURITY.md](https://github.com/inkryptapp/ml-dsa/blob/main/SECURITY.md#report-a-vulnerability) describes. Do not open a public issue for it.
 
 ## Rebuild the WebAssembly module
 
@@ -227,11 +330,12 @@ You can reproduce the embedded module from the pinned mldsa-native sources. In a
 ```sh
 git submodule update --init vendor/mldsa-native
 pnpm install
+pnpm exec playwright install --only-shell chromium firefox webkit
 pnpm run verify:wasm
 pnpm test
 ```
 
-`verify:wasm` compiles the sources in a container image pinned by digest. It fails unless the result has the same bytes as the committed module. `pnpm test` packs a tarball from your clone and checks that its `dist/index.js` embeds that committed module. Neither command checks a copy that you installed from npm.
+`verify:wasm` compiles the sources in a container image pinned by digest. It fails unless the result has the same bytes as the committed module. `pnpm test` packs a tarball from your clone and checks that its `dist/index.js` embeds that committed module. Neither command checks a copy that you installed from npm. [Audit it yourself](#audit-it-yourself) shows how to check a release.
 
 Equal bytes prove that the pinned sources, compiler and settings produce the module committed in your clone. They do not prove that the C code is correct, that the compiler can be trusted, or that the module runs in constant time.
 
@@ -416,19 +520,15 @@ Median (p25–p75) of the average time per operation in each of 30 batches, then
 
 ### Memory
 
-The page columns estimate the whole page with its workers, not the library. Compare them only within one browser. They do not show peak use.
+The page columns estimate the whole page with its workers, not the library. They do not show peak use.
 
-| Browser              | Library                   | Page before initialization                               | Page after warm-up                                       | WebAssembly linear memory                          |
-| -------------------- | ------------------------- | -------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------- |
-| Chrome 159.0.8154.59 | ml-dsa 0.0.0              | 3.40 MiB                                                 | 4.71 MiB                                                 | 1.31 MiB                                           |
-| Chrome 159.0.8154.59 | @noble/post-quantum 0.8.0 | 3.40 MiB                                                 | 4.83 MiB                                                 | N/A: the library is JavaScript without WebAssembly |
-| Chrome 159.0.8154.59 | mldsa-wasm 0.0.4          | 3.41 MiB                                                 | 4.87 MiB                                                 | 16.31 MiB                                          |
-| Firefox 162.0.1      | ml-dsa 0.0.0              | N/A: the browser has no measureUserAgentSpecificMemory() | N/A: the browser has no measureUserAgentSpecificMemory() | 1.31 MiB                                           |
-| Firefox 162.0.1      | @noble/post-quantum 0.8.0 | N/A: the browser has no measureUserAgentSpecificMemory() | N/A: the browser has no measureUserAgentSpecificMemory() | N/A: the library is JavaScript without WebAssembly |
-| Firefox 162.0.1      | mldsa-wasm 0.0.4          | N/A: the browser has no measureUserAgentSpecificMemory() | N/A: the browser has no measureUserAgentSpecificMemory() | 16.31 MiB                                          |
-| Safari 27.2          | ml-dsa 0.0.0              | N/A: the browser has no measureUserAgentSpecificMemory() | N/A: the browser has no measureUserAgentSpecificMemory() | 1.31 MiB                                           |
-| Safari 27.2          | @noble/post-quantum 0.8.0 | N/A: the browser has no measureUserAgentSpecificMemory() | N/A: the browser has no measureUserAgentSpecificMemory() | N/A: the library is JavaScript without WebAssembly |
-| Safari 27.2          | mldsa-wasm 0.0.4          | N/A: the browser has no measureUserAgentSpecificMemory() | N/A: the browser has no measureUserAgentSpecificMemory() | 16.31 MiB                                          |
+| Browser              | Library                   | Page before initialization | Page after warm-up | WebAssembly linear memory                          |
+| -------------------- | ------------------------- | -------------------------- | ------------------ | -------------------------------------------------- |
+| Chrome 159.0.8154.59 | ml-dsa 0.0.0              | 3.40 MiB                   | 4.71 MiB           | 1.31 MiB                                           |
+| Chrome 159.0.8154.59 | @noble/post-quantum 0.8.0 | 3.40 MiB                   | 4.83 MiB           | N/A: the library is JavaScript without WebAssembly |
+| Chrome 159.0.8154.59 | mldsa-wasm 0.0.4          | 3.41 MiB                   | 4.87 MiB           | 16.31 MiB                                          |
+
+Page memory cannot be measured in Firefox 162.0.1 and Safari 27.2, because `measureUserAgentSpecificMemory()` does not exist there. For them, the figures above are only a rough reference.
 
 ## License
 
