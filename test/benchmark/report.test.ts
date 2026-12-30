@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { FULL_SETTINGS, type Measurement, type Run } from "../../scripts/benchmark/model.ts";
+import {
+  FULL_SETTINGS,
+  LIBRARIES,
+  type Metric,
+  type Measurement,
+  NO_PAGE_MEMORY_API,
+  type Run,
+} from "../../scripts/benchmark/model.ts";
 import {
   countFailures,
   invalidReasons,
@@ -171,6 +178,64 @@ describe("the rendered section", () => {
       "| Example 9.8 | @noble/post-quantum 0.8.0 | N/A: no API | N/A: no API | N/A: no module |",
     );
     expect(section).toContain("| Example 9.8 | mldsa-wasm 0.0.4 | **failed**: Error: no memory |");
+  });
+
+  describe("with a browser that cannot estimate page memory", () => {
+    const missing = { unavailable: NO_PAGE_MEMORY_API };
+    const otherWith = (page: {
+      pageBeforeInitialization: Metric;
+      pageAfterWarmup: Metric;
+    }): Run => ({
+      ...withMetadata({ browser: { ...run.metadata.browser, name: "Other" } }),
+      memory: LIBRARIES.map((library) => ({ library, ...page, wasmLinearCapacity: 1_376_256 })),
+    });
+    const other = otherWith({ pageBeforeInitialization: missing, pageAfterWarmup: missing });
+    const memoryOf = (...runs: Run[]) =>
+      renderSection(runs.map((entry) => ({ file, run: entry }))).split("### Memory")[1];
+
+    test("names it below the figures of the others", () => {
+      const memory = memoryOf(run, other);
+      expect(memory).toContain("| Example 9.8 | ml-dsa 0.0.0 |");
+      expect(memory).not.toContain("| Other 9.8 |");
+      expect(memory).toContain("Page memory cannot be measured in Other 9.8,");
+      expect(memory).toContain("only a rough reference");
+      expect(section).not.toContain("cannot be measured");
+    });
+
+    test("shows no table and refers to no figures if no browser can", () => {
+      const memory = memoryOf(other);
+      expect(memory).toContain("Page memory cannot be measured in Other 9.8,");
+      expect(memory).not.toContain("|");
+      expect(memory).not.toContain("rough reference");
+    });
+
+    test("refers to no figures if every measurement of the others failed", () => {
+      const failing: Run = {
+        ...run,
+        memory: LIBRARIES.map((library) => ({ library, error: "Error: no memory" })),
+      };
+      const memory = memoryOf(failing, other);
+      expect(memory).toContain("| Example 9.8 | ml-dsa 0.0.0 | **failed**: Error: no memory |");
+      expect(memory).toContain("Page memory cannot be measured in Other 9.8,");
+      expect(memory).not.toContain("rough reference");
+    });
+
+    test("keeps a browser in the table if a library was not measured", () => {
+      const memory = memoryOf({ ...other, memory: other.memory.slice(1) });
+      expect(memory).toContain("| Other 9.8 | ml-dsa 0.0.0 | **failed**: not measured |");
+      expect(memory).not.toContain("cannot be measured");
+    });
+
+    test("keeps a browser in the table if its measurement failed", () => {
+      const thrown = { unavailable: "SecurityError: not isolated" };
+      const memory = memoryOf(
+        otherWith({ pageBeforeInitialization: thrown, pageAfterWarmup: 1_048_576 }),
+      );
+      expect(memory).toContain(
+        "| Other 9.8 | ml-dsa 0.0.0 | N/A: SecurityError: not isolated | 1.00 MiB | 1.31 MiB |",
+      );
+      expect(memory).not.toContain("cannot be measured");
+    });
   });
 
   test("identifies the date, build, host, raw data and method", () => {

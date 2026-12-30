@@ -104,7 +104,7 @@ A server on the loopback interface serves the files without compression. Each re
 - **WebAssembly linear memory.** The capacity of the exported memory after the memory warm-up. ml-dsa has a fixed capacity, and mldsa-wasm grows its memory when a message needs it. This is reserved capacity, not use.
 - **Page memory.** An estimate by the browser for the page and its workers, including the benchmark and its inputs. Only Chrome provides it. Compare it only within one version of one browser. It does not show the peak use of a library, and it can omit WebAssembly memory: in Chrome 159, it grew by less than the linear memory that the libraries allocated.
 
-An unavailable metric appears as N/A with the reason.
+An unavailable metric appears as N/A with the reason. The memory table lists only the browsers that can estimate page memory and names the others below it, for which the figures of Chrome are no more than a rough reference. The JSON has the WebAssembly linear memory of every browser.
 
 ## JSON layout
 

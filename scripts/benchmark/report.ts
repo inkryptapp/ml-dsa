@@ -1,5 +1,6 @@
 // Turns exported runs into the `## Benchmarks` section of the README.
 import {
+  NO_PAGE_MEMORY_API,
   FULL_SETTINGS,
   LIBRARIES,
   type Library,
@@ -140,6 +141,72 @@ function startupRow(run: Run, library: Library): string[] {
   ];
 }
 
+/** Whether every library lacks both page metrics because the API is missing, not for any failure. */
+function lacksPageMemoryApi({ memory }: Run): boolean {
+  const isMissing = (value: Metric) =>
+    typeof value !== "number" && value.unavailable === NO_PAGE_MEMORY_API;
+  return LIBRARIES.every((library) => {
+    const sample = memory.find((entry) => entry.library === library);
+    return (
+      sample !== undefined &&
+      !("error" in sample) &&
+      isMissing(sample.pageBeforeInitialization) &&
+      isMissing(sample.pageAfterWarmup)
+    );
+  });
+}
+
+/** The memory rows of the browsers that can estimate page memory, and the names of the others. */
+function memorySection(runs: readonly Run[]): string {
+  const measured = runs.filter((run) => !lacksPageMemoryApi(run));
+  const rows = measured.flatMap((run) =>
+    LIBRARIES.map((library) => {
+      const row = [browserName(run), libraryName(run, library)];
+      const sample = run.memory.find((entry) => entry.library === library);
+      if (sample === undefined || "error" in sample) {
+        return [...row, failed(sample?.error ?? "not measured"), "", ""];
+      }
+      return [
+        ...row,
+        metric(sample.pageBeforeInitialization, mebibytes),
+        metric(sample.pageAfterWarmup, mebibytes),
+        metric(sample.wasmLinearCapacity, mebibytes),
+      ];
+    }),
+  );
+  const paragraphs: string[] = [];
+  if (rows.length > 0) {
+    paragraphs.push(
+      "The page columns estimate the whole page with its workers, not the library. They do not show peak use.",
+      table(
+        [
+          "Browser",
+          "Library",
+          "Page before initialization",
+          "Page after warm-up",
+          "WebAssembly linear memory",
+        ],
+        rows,
+      ),
+    );
+  }
+  const others = runs.filter(lacksPageMemoryApi).map(browserName);
+  if (others.length > 0) {
+    const hasFigures = measured.some(({ memory }) =>
+      memory.some(
+        (sample) =>
+          !("error" in sample) &&
+          [sample.pageBeforeInitialization, sample.pageAfterWarmup].some(Number.isFinite),
+      ),
+    );
+    const reference = hasFigures ? " For them, the figures above are only a rough reference." : "";
+    paragraphs.push(
+      `Page memory cannot be measured in ${others.join(" and ")}, because \`measureUserAgentSpecificMemory()\` does not exist there.${reference}`,
+    );
+  }
+  return paragraphs.join("\n\n");
+}
+
 /** Renders runs of one build on one host, one for each browser. */
 export function renderSection(runs: readonly PublishedRun[]): string {
   const [first] = runs;
@@ -228,30 +295,7 @@ ${runs
 
 ### Memory
 
-The page columns estimate the whole page with its workers, not the library. Compare them only within one browser. They do not show peak use.
-
-${table(
-  [
-    "Browser",
-    "Library",
-    "Page before initialization",
-    "Page after warm-up",
-    "WebAssembly linear memory",
-  ],
-  rowsOfEach((run, library) => {
-    const row = [browserName(run), libraryName(run, library)];
-    const sample = run.memory.find((entry) => entry.library === library);
-    if (sample === undefined || "error" in sample) {
-      return [...row, failed(sample?.error ?? "not measured"), "", ""];
-    }
-    return [
-      ...row,
-      metric(sample.pageBeforeInitialization, mebibytes),
-      metric(sample.pageAfterWarmup, mebibytes),
-      metric(sample.wasmLinearCapacity, mebibytes),
-    ];
-  }),
-)}
+${memorySection(runs.map(({ run }) => run))}
 `;
 }
 

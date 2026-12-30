@@ -1,5 +1,6 @@
 // Drives a run from the page: one worker at a time, in the order of the plan.
 import {
+  NO_PAGE_MEMORY_API,
   type BrowserResult,
   type Input,
   LIBRARIES,
@@ -182,7 +183,7 @@ async function runWorkload(
 async function pageMemory(): Promise<Metric> {
   const measureMemory: unknown = Reflect.get(performance, "measureUserAgentSpecificMemory");
   if (typeof measureMemory !== "function") {
-    return { unavailable: "the browser has no measureUserAgentSpecificMemory()" };
+    return { unavailable: NO_PAGE_MEMORY_API };
   }
   try {
     const { bytes }: { bytes: number } = await measureMemory.call(performance);
